@@ -1013,7 +1013,6 @@ textarea::placeholder {
 .yui-confirm-title {
     font-size: 1.15rem;
     font-weight: 600;
-    text-transform: capitalize;
     margin-bottom: 0.25rem;
     color: var(--bulma-text-strong, inherit);
 }

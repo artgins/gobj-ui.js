@@ -576,8 +576,10 @@ export function yui_shell_show_modal(shell, content, opts)
  *      redesign, removed in 3.0.0): a narrow rounded card with a
  *      tinted round icon of the `opts.type`
  *      (question/success/info/warning/error, `danger` aliases
- *      error), optional capitalized title, centered message and
- *      buttons.  Everything maps to Bulma vars (light and dark).
+ *      error), optional title, centered message and buttons.  The
+ *      title keeps the case of its translation: no text-transform, a
+ *      sentence is not written in title case in Spanish (nor in
+ *      English).  Everything maps to Bulma vars (light and dark).
  ***************************************************************/
 const CONFIRM_TYPE_ICONS = {
     "info":     "yi-circle-info",

@@ -7,6 +7,19 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+## 7.32.13 (2026-11-30)
+
+- **The title of a confirm dialog keeps the case of its translation**
+  (`yui_shell_confirm_ok`, `_yesno`, `_yesnocancel`, `_danger`). `.yui-confirm-title`
+  had `text-transform: capitalize`, so every word started with a capital letter: "¿Ejecutar
+  el paso del SDK en este nodo?" showed as "¿Ejecutar El Paso Del SDK En Este Nodo?". A
+  title is a sentence in Spanish, and the English texts of the apps are sentences too
+  ("Run the SDK step on this node?"). The rule is gone, and the translation decides the
+  case. The text of the title did not change, so a test that reads it sees no difference.
+  An app with a title key that has no translation now shows the key as it is written.
+  `confirm_title_case.test.js` holds the rule. Reported by the session of the
+  yunetadeploy SPA.
+
 ## 7.32.12 (2026-11-26)
 
 - **The Preferences page marks a theme chosen on the toolbar** (`C_YUI_PREFERENCES`).
