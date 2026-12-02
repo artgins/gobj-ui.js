@@ -975,11 +975,16 @@ textarea::placeholder {
     background: transparent;
     padding: 0;
 }
+/*  The gap and the wrap of Bulma's .buttons: Bulma 1.0 puts no space
+ *  between the buttons of a .modal-card-foot (its own markup wraps them
+ *  in .buttons), so up to gobj-ui 7.32.15 the answers touched.  */
 .modal.yui-confirm .modal-card-foot {
     background: transparent;
     border-top: none;
     padding: 1rem 0 0;
     justify-content: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
 }
 .yui-confirm-icon {
     width: 3.25rem;

@@ -7,6 +7,17 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+## 7.32.16 (2026-12-02)
+
+- **The answers of a confirm dialog have a space between them** (`yui_shell_confirm_ok`,
+  `_yesno`, `_danger`, `_yesnocancel`). Bulma 1.0 puts no space between the buttons of a
+  `.modal-card-foot`: its own markup wraps them in `.buttons`, which has the gap. So the
+  answers touched. The foot of the confirm dialog now has the gap and the wrap of Bulma's
+  `.buttons` (`gap: 0.75rem`, `flex-wrap: wrap`). Measured in Chromium at 360 px: 12 px
+  between the answers, and `[no] [cancelar] [sí]` stays on one line with 18 px to spare.
+  The DOM did not change, so a test or a QA script that picks an answer sees no
+  difference. `confirm_buttons_gap.test.js` holds the rule.
+
 ## 7.32.15 (2026-12-02)
 
 - **The delete question of a treedb topic is the red one**
