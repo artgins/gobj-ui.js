@@ -7,6 +7,27 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+## 7.32.17 (2026-12-02)
+
+- **A dialog wider than `wide`: `opts.max_width` of `yui_shell_show_modal`** (a CSS
+  length, `max_width: "1200px"`). A dialog is 640px at most on a desktop, and `wide`
+  raises that to 1000px. A document that 1000px does not hold, such as a table whose
+  columns need 1130px, scrolled sideways, and an app that needed more widened the
+  dialog with a CSS rule of its own over gobj-ui's. `max_width` sets the desktop cap
+  and wins over `wide`. On a phone the dialog stays the full-screen sheet. A value
+  that is not a CSS length (`CSS.supports`), a number, or a modal without
+  `dialog: true` is ignored with a warning. A bad value leaves the dialog with no
+  cap.
+- How: the option sets the custom property `--yui-dialog-max-width` on the modal.
+  The CSS of the dialog reads it (`max-width: var(--yui-dialog-max-width, 640px)`),
+  and `.yui-dialog-wide` sets it to 1000px. The mobile sheet still sets
+  `max-width: 100%`. Measured in Chromium at 1400px, the dialog is 640px, 1000px with
+  `wide` and 1200px with `max_width: "1200px"`. At 1100px it takes the 1100px. At
+  360px every form is the full screen. An app rule that widened
+  `.yui-dialog-wide .yui-dialog-content` still works, because its selector is more
+  specific. `dialog_max_width.wiring.test.js` holds the option and the CSS. Asked
+  by the session of the yunetadeploy SPA, for its deploy and SDK histories.
+
 ## 7.32.16 (2026-12-02)
 
 - **The answers of a confirm dialog have a space between them** (`yui_shell_confirm_ok`,

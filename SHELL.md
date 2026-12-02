@@ -852,7 +852,10 @@ second.close();                           // gone
  *  background, the close button or Escape close it.  `content` may
  *  be an HTMLElement (mounted as-is).  opts: { dismiss_on_background,
  *  with_close_button, before_close, on_close, dialog, title,
- *  title_prefix, t, logical_class }.  with_close_button:false omits
+ *  title_prefix, t, logical_class, wide, max_width }.  A dialog is
+ *  640px at most on desktop; wide:true raises it to 1000px, and
+ *  max_width ("1200px", a CSS length) sets it and wins over wide;
+ *  neither reaches the full-screen sheet of a phone.  with_close_button:false omits
  *  the external floating Bulma `.modal-close` (for content that
  *  provides its own in-box close, e.g. a C_YUI_PAGER header); Escape
  *  and the backdrop still close.  before_close() may veto a close

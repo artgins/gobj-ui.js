@@ -4013,6 +4013,25 @@ if(update_watch) {
 desktop, full-screen sheet with a back arrow on mobile), and the shell wires
 Escape / backdrop / browser Back for you. It returns a `close()`.
 
+**The width of a dialog on a desktop.** The card is 640px at most, a width for
+a question with two buttons. `wide: true` raises it to 1000px, for a document (a
+json viewer, a record, a log). `max_width` sets it to a CSS length (7.32.17+),
+for a document that 1000px does not hold, and it wins over `wide`. On a phone
+the dialog is the full-screen sheet, and neither option changes that. A value
+that is not a CSS length, or a modal without `dialog: true`, is ignored with a
+warning. The option is the custom property `--yui-dialog-max-width` of the
+modal, so an app does not need a CSS rule over gobj-ui's to widen a dialog.
+
+```js
+yui_shell_show_modal(shell, $table_box, {
+    dialog:        true,
+    title:         "deploy history",
+    logical_class: "DEPLOY_HISTORY_SHEET",
+    max_width:     "1200px",        // the columns of the table need 1130px
+    t:             t,
+});
+```
+
 **`opts.before_close`** guards the dismiss. It is consulted on every
 *user-driven* close — Escape, backdrop, the X / back-arrow, browser Back — and
 returning **`false` vetoes** it, so the caller can run its own flow instead (the

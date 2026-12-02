@@ -268,6 +268,28 @@ export function yui_shell_show_error(shell, message, opts)
  *      The caller decides when to dismiss; click on background,
  *      the `.modal-close` button, or `Escape` also close it.
  ***************************************************************/
+/***************************************************************
+ *  The desktop cap of a dialog (`opts.max_width`), as the custom
+ *  property its CSS reads. Refused with a warning when the modal is
+ *  not a dialog, or when the browser does not take the value as a
+ *  max-width: a bad value would leave the dialog with no cap at all.
+ ***************************************************************/
+function set_dialog_max_width($modal, dialog, max_width, logical)
+{
+    let who = logical ? ` (${logical})` : "";
+    if(!dialog) {
+        log_warning(`yui_shell_show_modal: opts.max_width is for a dialog (opts.dialog), ignored${who}`);
+        return;
+    }
+    let css = globalThis.CSS;
+    if(typeof max_width !== "string" ||
+            (css && typeof css.supports === "function" && !css.supports("max-width", max_width))) {
+        log_warning(`yui_shell_show_modal: opts.max_width '${max_width}' is not a CSS length, ignored${who}`);
+        return;
+    }
+    $modal.style.setProperty("--yui-dialog-max-width", max_width);
+}
+
 export function yui_shell_show_modal(shell, content, opts)
 {
     let $layer = modal_layer(shell);
@@ -383,6 +405,14 @@ export function yui_shell_show_modal(shell, content, opts)
      *  sheet already, and the media query below still wins.  */
     let wide = !!(opts && opts.wide);
 
+    /*  `opts.max_width`: the desktop cap of a dialog as a CSS length
+     *  ("1200px"), for a document that the 1000px of `wide` does not
+     *  hold -- a table whose columns need more. It wins over `wide`,
+     *  and it moves only the desktop cap, as `wide` does: on mobile the
+     *  dialog is the full-screen sheet. It is the custom property
+     *  --yui-dialog-max-width of the modal, which the CSS reads.  */
+    let max_width = (opts && opts.max_width) || "";
+
     let modal_attrs = {class: "MODAL" + (logical ? " " + logical : "") +
                               " modal yui-modal" + (dialog ? " yui-dialog" : "") +
                               (dialog && wide ? " yui-dialog-wide" : "") + " is-active",
@@ -396,6 +426,9 @@ export function yui_shell_show_modal(shell, content, opts)
         );
     }
     let $modal = createElement2(["div", modal_attrs, modal_children]);
+    if(max_width !== "") {
+        set_dialog_max_width($modal, dialog, max_width, logical);
+    }
     $layer.appendChild($modal);
     note_opened(shell);
 

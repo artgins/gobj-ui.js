@@ -846,7 +846,7 @@ textarea::placeholder {
     display: flex;
     flex-direction: column;
     width: 100%;
-    max-width: 640px;
+    max-width: var(--yui-dialog-max-width, 640px);
     max-height: 90vh;
     background: var(--bulma-scheme-main, #fff);
     border-radius: 8px;
@@ -854,9 +854,11 @@ textarea::placeholder {
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
 }
 /*  A dialog holding a DOCUMENT (`opts.wide`): a json viewer, a record, a
- *  log. The cap above is a width for a question with two buttons.  */
-.yui-dialog.yui-dialog-wide .yui-dialog-content {
-    max-width: 1000px;
+ *  log. The cap above is a width for a question with two buttons.
+ *  `opts.max_width` sets the same property on the modal itself, and wins.
+ *  The mobile sheet below sets max-width, so neither reaches a phone.  */
+.yui-dialog.yui-dialog-wide {
+    --yui-dialog-max-width: 1000px;
 }
 
 .yui-dialog-header {
