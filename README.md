@@ -4638,6 +4638,21 @@ text is in the yunetas `CLAUDE.md` ("JS GUI conventions"); in short:
 - **No transitions or animations.** A menu, popover or state change appears
   at once; a third-party transition is overridden with
   `transition: none !important`.
+- **A mark of work in progress always moves** (the user, 2026-12-02): a
+  spinner (`.loader`), a button with `is-loading` and a `progress` with no
+  value. It is not decoration, and a still mark says nothing. It moves also
+  under `prefers-reduced-motion: reduce`: an Android phone with "Remove
+  animations" stopped them in an app that honoured it. So no
+  `prefers-reduced-motion` rule and no `animation: none` reaches them. A
+  blanket rule excludes them, as the schema editor's does:
+
+  ```css
+  .C_YUI_SCHEMA_EDITOR *:not(progress):not(.loader) {
+      animation: none !important;
+  }
+  ```
+
+  `*` does not reach the `::after` where `is-loading` spins.
 - **Icon-only buttons are decided at design time, against the longest
   locale**, never measured at run time: `<span class="is-hidden-mobile">`
   around the label when the row would not fit at ~360px.

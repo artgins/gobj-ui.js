@@ -7,6 +7,18 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+- **A mark of work in progress always moves** (the user, 2026-12-02): a spinner
+  (`.loader`), a button with `is-loading` and a `progress` with no value, also under
+  `prefers-reduced-motion: reduce`. A still mark says nothing. The schema editor stopped
+  every animation in its view and its dialogs with `animation: none !important` on `*`,
+  which stopped a `progress` with no value and a `.loader` there. The rule now excludes
+  them (`*:not(progress):not(.loader)`), and every other animation of the view stays off.
+  The editor shows none of them today: its busy state is `SCHEMA_BUSY`, an opacity. No
+  stylesheet of the library has a `prefers-reduced-motion` rule. Measured in Chromium
+  with reduced motion: in the editor, the three marks move and a Bulma skeleton stays
+  still. `progress_marks_move.test.js` reads every stylesheet of the library and holds
+  the rule. README: the convention.
+
 ## 7.32.17 (2026-12-02)
 
 - **A dialog wider than `wide`: `opts.max_width` of `yui_shell_show_modal`** (a CSS

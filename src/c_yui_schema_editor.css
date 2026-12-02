@@ -142,7 +142,10 @@
     padding: .1rem 0;
 }
 
-/*  No animation anywhere in this view.  */
+/*  No transition and no animation anywhere in this view, except the
+ *  marks of work in progress, which move always: a .loader and a
+ *  progress with no value. (Bulma's is-loading spins in a ::after,
+ *  which `*` does not reach.) A still mark says nothing.  */
 .C_YUI_SCHEMA_EDITOR *,
 .SCHEMA_COL_FORM_DIALOG *,
 .SCHEMA_TOPIC_FORM_DIALOG *,
@@ -150,6 +153,13 @@
 .SCHEMA_EXPORT_DIALOG *,
 .SCHEMA_REPORT_DIALOG * {
     transition: none !important;
+}
+.C_YUI_SCHEMA_EDITOR *:not(progress):not(.loader),
+.SCHEMA_COL_FORM_DIALOG *:not(progress):not(.loader),
+.SCHEMA_TOPIC_FORM_DIALOG *:not(progress):not(.loader),
+.SCHEMA_IMPORT_DIALOG *:not(progress):not(.loader),
+.SCHEMA_EXPORT_DIALOG *:not(progress):not(.loader),
+.SCHEMA_REPORT_DIALOG *:not(progress):not(.loader) {
     animation: none !important;
 }
 
