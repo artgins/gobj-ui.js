@@ -198,8 +198,8 @@ describe("every other button of a dialog is named", () => {
         const $answers = shell.priv.layers.modal.querySelectorAll(".CONFIRM_BTN");
         expect($answers.length).toBe(2);
         expect([...$answers].map(named)).toEqual([
-            {title: true, title_key: "delete", label: true, label_key: "delete"},
             {title: true, title_key: "cancel", label: true, label_key: "cancel"},
+            {title: true, title_key: "delete", label: true, label_key: "delete"},
         ]);
     });
 });
@@ -245,21 +245,21 @@ describe("the default labels of a confirmation are i18n keys", () => {
     test("yes / no", () => {
         shell.priv.layers.modal = document.createElement("div");
         yui_shell_confirm_yesno(shell, "go on?", {t: t});
-        expect(keys_of(shell.priv.layers.modal)).toEqual([k("yes"), k("no")]);
-        expect(texts_of(shell.priv.layers.modal)).toEqual(["Sí", "No"]);
+        expect(keys_of(shell.priv.layers.modal)).toEqual([k("no"), k("yes")]);
+        expect(texts_of(shell.priv.layers.modal)).toEqual(["No", "Sí"]);
     });
 
     test("yes / no / cancel", () => {
         shell.priv.layers.modal = document.createElement("div");
         yui_shell_confirm_yesnocancel(shell, "keep it?", {t: t});
-        expect(keys_of(shell.priv.layers.modal)).toEqual([k("yes"), k("no"), k("cancel")]);
-        expect(texts_of(shell.priv.layers.modal)).toEqual(["Sí", "No", "Cancelar"]);
+        expect(keys_of(shell.priv.layers.modal)).toEqual([k("no"), k("cancel"), k("yes")]);
+        expect(texts_of(shell.priv.layers.modal)).toEqual(["No", "Cancelar", "Sí"]);
     });
 
     test("delete / cancel", () => {
         shell.priv.layers.modal = document.createElement("div");
         yui_shell_confirm_danger(shell, "delete this column?", {t: t});
-        expect(keys_of(shell.priv.layers.modal)).toEqual([k("delete"), k("cancel")]);
-        expect(texts_of(shell.priv.layers.modal)).toEqual(["Borrar", "Cancelar"]);
+        expect(keys_of(shell.priv.layers.modal)).toEqual([k("cancel"), k("delete")]);
+        expect(texts_of(shell.priv.layers.modal)).toEqual(["Cancelar", "Borrar"]);
     });
 });

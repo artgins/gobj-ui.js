@@ -875,13 +875,17 @@ second.close();                           // gone
  *  `t` supplies the translator for the first paint. */
 let { close } = yui_shell_show_modal(shell, $el, { on_close: cleanup });
 
-/*  Blocking dialogs.  Escape, the close button, and click on the
- *  background all resolve with the LAST button's value (cancel/no/
- *  ok by convention — the safe-default action). */
-await yui_shell_confirm_ok(shell, "Saved.");
-let yes = await yui_shell_confirm_yesno(shell, "Discard changes?");
+/*  Blocking dialogs.  The action is on the right (the order of
+ *  Android, iOS, macOS and GNOME, also in the DOM).  Escape, the close
+ *  button, a click on the background and Back resolve with the button
+ *  flagged `dismiss`, the safe answer (ok / no / cancel), wherever it
+ *  is.  The focus goes to the primary answer; the red question has
+ *  none, and its focus is on cancel. */
+await yui_shell_confirm_ok(shell, "Saved.");                          // [ok]
+let yes = await yui_shell_confirm_yesno(shell, "Discard changes?");    // [no] [yes]
 let r   = await yui_shell_confirm_yesnocancel(shell, "Save before close?");
-//   r === "yes" | "no" | "cancel"
+//   [no] [cancel] [yes];  r === "yes" | "no" | "cancel"
+let del = await yui_shell_confirm_danger(shell, "Delete the account?"); // [cancel] [delete]
 ```
 
 Every modal/dialog automatically:

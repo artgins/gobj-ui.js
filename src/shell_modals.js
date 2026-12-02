@@ -568,9 +568,23 @@ export function yui_shell_show_modal(shell, content, opts)
  *              Blocking dialogs (icon-centric .modal-card)
  *
  *      build_dialog returns a Promise that resolves with the
- *      clicked button's `value`.  Escape, the close button and
- *      the dismiss action all resolve with the LAST button's value
- *      (cancel/no/ok by convention — the safe-default action).
+ *      clicked button's `value`.
+ *
+ *      The buttons are drawn in the order of `buttons`, and the
+ *      helpers give the order of Android, iOS, macOS and GNOME: the
+ *      answer that changes nothing on the left, the action on the
+ *      right (Windows is the exception).  The DOM keeps that order,
+ *      so Tab follows what the eye sees.
+ *
+ *      Two answers are named by what they are, never by their place
+ *      (until 7.32.13 both were a place, and the action was first):
+ *        - The button flagged `dismiss` is the safe answer.  Escape,
+ *          the X, the backdrop, the browser's Back, a stop of the
+ *          shell and a shell with no modal layer all resolve with
+ *          its value.  Exactly one button carries the flag.
+ *        - The focus goes to the `primary` button, so Enter gives
+ *          it.  A dialog with no primary (the red one) puts the
+ *          focus on the dismiss button: Enter never does the damage.
  *
  *      Layout ported from the legacy volatil modals (2.5.0
  *      redesign, removed in 3.0.0): a narrow rounded card with a
@@ -591,14 +605,16 @@ const CONFIRM_TYPE_ICONS = {
 
 function build_dialog(shell, message, buttons, opts)
 {
+    let dismiss_value = buttons.find(b => b.dismiss).value;
+    let focused = buttons.find(b => b.kind === "primary") || buttons.find(b => b.dismiss);
+
     let $layer = modal_layer(shell);
     if(!$layer) {
         log_warning("yui_shell_confirm_*: shell has no modal layer");
-        return Promise.resolve(buttons[buttons.length - 1].value);
+        return Promise.resolve(dismiss_value);
     }
 
     let title = (opts && opts.title) || "";
-    let dismiss_value = buttons[buttons.length - 1].value;
 
     let type = ((opts && opts.type) || "question").toLowerCase();
     if(type === "danger") {
@@ -731,11 +747,7 @@ function build_dialog(shell, message, buttons, opts)
             });
         });
 
-        /*  Enter answers the primary action, like the volatil modals. */
-        let $primary = $modal.querySelector(".modal-card-foot button");
-        if($primary) {
-            $primary.focus();
-        }
+        footer_buttons[buttons.indexOf(focused)].focus();
     });
 }
 
@@ -772,7 +784,7 @@ export function yui_shell_confirm_ok(shell, message, opts)
         opts = Object.assign({}, opts, {type: "success"});
     }
     return build_dialog(shell, message, [
-        {label: label, value: "ok", kind: "primary"}
+        {label: label, value: "ok", kind: "primary", dismiss: true}
     ], opts).then(() => undefined);
 }
 
@@ -781,8 +793,8 @@ export function yui_shell_confirm_yesno(shell, message, opts)
     const yes_label = (opts && opts.yes_label) || DEFAULT_LABEL.yes;
     const no_label  = (opts && opts.no_label)  || DEFAULT_LABEL.no;
     return build_dialog(shell, message, [
-        {label: yes_label, value: "yes", kind: "primary"},
-        {label: no_label,  value: "no"}
+        {label: no_label,  value: "no", dismiss: true},
+        {label: yes_label, value: "yes", kind: "primary"}
     ], opts).then(v => v === "yes");
 }
 
@@ -794,8 +806,9 @@ export function yui_shell_confirm_yesno(shell, message, opts)
  *  the right colour for "do you want to continue" and the wrong
  *  one for "this deletes an account": the two read the same at a
  *  glance, and the destructive one is the one that must not be
- *  clicked by reflex.  The safe answer is also the LAST button,
- *  so Escape, the backdrop and the X all resolve to it.
+ *  clicked by reflex.  So the red button never takes the focus:
+ *  the dialog opens with the focus on the safe answer, and Enter
+ *  gives it, as Escape, the backdrop and the X do.
  *
  *  Returns a Promise<boolean>: true only if the red button was
  *  pressed.
@@ -808,19 +821,24 @@ export function yui_shell_confirm_danger(shell, message, opts)
         opts = Object.assign({}, opts, {type: "danger"});
     }
     return build_dialog(shell, message, [
-        {label: confirm_label, value: "confirm", kind: "danger"},
-        {label: cancel_label,  value: "cancel"}
+        {label: cancel_label,  value: "cancel", dismiss: true},
+        {label: confirm_label, value: "confirm", kind: "danger"}
     ], opts).then(v => v === "confirm");
 }
 
+/***************************************************************
+ *  Three answers, in the order of macOS, GNOME and Android: the
+ *  other answer (no) on the left, cancel beside the action, the
+ *  action (yes) on the right.  Escape gives "cancel".
+ ***************************************************************/
 export function yui_shell_confirm_yesnocancel(shell, message, opts)
 {
     const yes_label    = (opts && opts.yes_label)    || DEFAULT_LABEL.yes;
     const no_label     = (opts && opts.no_label)     || DEFAULT_LABEL.no;
     const cancel_label = (opts && opts.cancel_label) || DEFAULT_LABEL.cancel;
     return build_dialog(shell, message, [
-        {label: yes_label,    value: "yes", kind: "primary"},
         {label: no_label,     value: "no"},
-        {label: cancel_label, value: "cancel"}
+        {label: cancel_label, value: "cancel", dismiss: true},
+        {label: yes_label,    value: "yes", kind: "primary"}
     ], opts);
 }

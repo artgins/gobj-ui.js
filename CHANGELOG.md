@@ -7,6 +7,40 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+## 7.32.14 (2026-12-02)
+
+- **The answers of a confirm dialog have the order of Android, iOS, macOS and GNOME:
+  the answer that changes nothing on the left, the action on the right**
+  (`yui_shell_confirm_yesno`, `_danger`, `_yesnocancel`). Up to 7.32.13 the action was
+  the first button, on the left, and an operator asked on a phone why "accept" was not
+  on the right. The order is now `[no] [yes]`, `[cancel] [delete]` and
+  `[no] [cancel] [yes]`. With three answers, the order is the one of macOS, GNOME and
+  Android: the other answer, then cancel beside the action. The DOM has the same order,
+  so Tab follows what the eye sees. The other dialogs of gobj-ui (the forms of the
+  schema editor, the popovers of the graphs) already had cancel on the left.
+- **Escape gives the safe answer by name, not by place.** The button flagged `dismiss`
+  is the safe answer (no, cancel, ok). Escape, the X, the backdrop, the browser's Back,
+  a stop of the shell and a shell with no modal layer resolve with it. Up to 7.32.13
+  they resolved with the last button. With the new order, the last button is the
+  action, so the flag is what keeps Escape safe. The answers that each way gives did
+  not change.
+- **The red question opens with the focus on cancel** (`yui_shell_confirm_danger`). The
+  focus went to the first button, which was the red one, so Enter deleted. The focus
+  now goes to the primary (blue) answer. A dialog with no primary, the red one, puts the
+  focus on the safe answer, so Enter never does the damage. In the other questions the
+  focus stays on the action, as before.
+- An app has nothing to do, unless a test or a QA script picks an answer by its
+  position. Pick it by `data-modal-button-value`. The QA scripts of the applications and
+  the tests of the yunetadeploy SPA already do. `shell_confirm_order.wiring.test.js`
+  holds the order, the answer of each way to close, and the focus. Reported by the
+  session of the yunetadeploy SPA.
+- Dependencies. The floors of `@antv/g` (^6.3.4), `@antv/g-canvas` (^2.2.3) and
+  `@antv/g-plugin-dragndrop` (^2.1.4) bring `@antv/g-lite` 2.7.3 to the apps: the
+  Canvas renderer restores the stroke width of a path after it draws text, and it
+  releases the event paths of a destroyed canvas. Development: vite 8.4.1, vitest
+  5.1.2, gobj-js 7.32.0. The lockfile has i18next 27.2.10 and terser 5.51.4
+  (GHSA-6jpm-p5cq-9q44, a dependency of the build only). The peer floors did not move.
+
 ## 7.32.13 (2026-11-30)
 
 - **The title of a confirm dialog keeps the case of its translation**

@@ -4091,8 +4091,24 @@ whenever the yes destroys something — deleting an account, dropping a record.
 The two must not look alike: the destructive one is precisely the one that must
 not be clicked by reflex.
 
-In both, the **safe answer is the last button**, so Escape, the backdrop and
-the X all resolve to it.
+**The answers are in the order of Android, iOS, macOS and GNOME** (7.32.14):
+the answer that changes nothing on the left, the action on the right, also in
+the DOM, so Tab follows what the eye sees.
+
+| Question | Buttons, left to right | Escape, the X, the backdrop, Back | Focus (Enter) |
+|---|---|---|---|
+| `yui_shell_confirm_ok` | `ok` | `ok` | `ok` |
+| `yui_shell_confirm_yesno` | `no`, `yes` | `no` (`false`) | `yes` |
+| `yui_shell_confirm_danger` | `cancel`, red `delete` | `cancel` (`false`) | `cancel` |
+| `yui_shell_confirm_yesnocancel` | `no`, `cancel`, `yes` | `cancel` | `yes` |
+
+The **safe answer is named, not placed**: the button flagged `dismiss` in
+`shell_modals.js` is what Escape, the X, the backdrop, the browser's Back and a
+stop of the shell give. The focus goes to the primary (blue) answer, and in the
+red question, which has none, to the safe answer: Enter never presses the red
+button. Up to 7.32.13 the action was the first button: the focus was on it, so
+Enter deleted in the red question, and Escape gave the last button. A test or a
+QA script picks an answer by `data-modal-button-value`, never by its position.
 
 ```js
 if(await yui_shell_confirm_danger(shell, t("delete account detail"))) {
