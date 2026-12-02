@@ -63,6 +63,7 @@ import {
 
 import {
     yui_shell_confirm_yesnocancel,
+    yui_shell_confirm_danger,
     yui_shell_confirm_ok,
     yui_shell_show_modal,
 } from "./shell_modals.js";
@@ -2701,6 +2702,28 @@ function confirm_then(gobj, message, kw)
 }
 
 /************************************************************
+ *  Ask before a DELETE, and turn the answer into an EVENT, as
+ *  confirm_then() does.
+ *
+ *  The question is the destructive one: the delete button is red,
+ *  and the dialog opens with the focus on cancel, so Enter never
+ *  deletes. Up to gobj-ui 7.32.14 it asked with yes / no / cancel,
+ *  and its blue "yes" had the focus.
+ ************************************************************/
+function confirm_delete_then(gobj, question, kw)
+{
+    return yui_shell_confirm_danger(
+        yui_shell_of(gobj), question,
+        {t: t, confirm_label: "delete", cancel_label: "cancel"}
+    ).then(function(yes) {
+        if(!yes || gobj_is_destroying(gobj)) {
+            return;
+        }
+        gobj_send_event(gobj, "EV_CONFIRMED", kw, gobj);
+    });
+}
+
+/************************************************************
  *  Force the dialog down (bypasses the unsaved guard): used after a
  *  successful save and on teardown. Closing the modal runs its
  *  on_close, which tears the form child down.
@@ -4253,7 +4276,7 @@ function ac_delete_rows(gobj, event, kw, src)
             return 0;
         }
 
-        confirm_then(gobj, build_delete_question(gobj, rows),
+        confirm_delete_then(gobj, build_delete_question(gobj, rows),
             {what: "delete_selection", ids: yui_row_ids(tabulator, rows)});
 
     } else {
@@ -4261,7 +4284,7 @@ function ac_delete_rows(gobj, event, kw, src)
          *  Delete one row
          *  {row: }
          *----------------------------*/
-        confirm_then(gobj, build_delete_question(gobj, kw.row),
+        confirm_delete_then(gobj, build_delete_question(gobj, kw.row),
             {what: "delete_row", ids: yui_row_ids(tabulator, [kw.row])});
     }
 
@@ -4269,9 +4292,10 @@ function ac_delete_rows(gobj, event, kw, src)
 }
 
 /************************************************************
- *  {what, ...} -- the person said yes to what confirm_then()
- *  asked. The rows are found again HERE by the ids the question
- *  named: the kw is plain json, and a Tabulator row is not.
+ *  {what, ...} -- the person said yes to what confirm_then() or
+ *  confirm_delete_then() asked. The rows are found again HERE by
+ *  the ids the question named: the kw is plain json, and a
+ *  Tabulator row is not.
  ************************************************************/
 function ac_confirmed(gobj, event, kw, src)
 {

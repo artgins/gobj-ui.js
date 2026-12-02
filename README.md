@@ -1181,6 +1181,11 @@ loose record must not be dressed up as a dangerous one:
 - *N children will be UNLINKED, not deleted*
 - *It will be detached from M parents*
 
+The question is the red one (`yui_shell_confirm_danger`, since 7.32.15):
+`[cancel] [delete]`, the delete button red, and the focus on cancel, so Enter
+deletes nothing. Only the red button publishes `EV_DELETE_RECORD`. Up to 7.32.14
+it asked with yes / no / cancel, and its blue "yes" had the focus.
+
 Counted off the record the table already has (`list_dict` fills the hook and
 fkey columns), so asking costs no round trip. The counting is
 `delete_impact.js`, pure and tested, because the shapes are the fiddly part: a

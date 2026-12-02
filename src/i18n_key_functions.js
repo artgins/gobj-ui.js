@@ -203,6 +203,7 @@ export const I18N_KEY_FUNCTIONS = Object.freeze([
     {module: "c_yui_treedb_topics.js", name: "push_meta", exported: false, keys: ["0"]},
     {module: "c_yui_treedb_topics.js", name: "relation", exported: false, keys: ["1"]},
     {module: "c_yui_treedb_topic_with_form.js", name: "confirm_then", exported: false, keys: ["1"]},
+    {module: "c_yui_treedb_topic_with_form.js", name: "confirm_delete_then", exported: false, keys: ["1"]},
     {module: "c_yui_treedb_topic_with_form.js", name: "present_json_popup", exported: false,
         keys: ["1", "2.title"]},
     {module: "c_yui_treedb_topic_with_form.js", name: "col_title_formatter", exported: false, keys: ["1.id"]},

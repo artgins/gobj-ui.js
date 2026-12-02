@@ -7,6 +7,19 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+## 7.32.15 (2026-12-02)
+
+- **The delete question of a treedb topic is the red one**
+  (`C_YUI_TREEDB_TOPIC_WITH_FORM`, the editor of every app's treedb). A delete of a row,
+  or of the selected rows, asks with `yui_shell_confirm_danger`: `[cancel] [delete]`,
+  the delete button red, and the focus on cancel, so Enter deletes nothing. Up to
+  7.32.14 it asked with `yui_shell_confirm_yesnocancel`, and its blue "yes" had the
+  focus, so Enter deleted the records. The question says the same as before (what goes,
+  and what is unlinked or detached with it). The question about unsaved changes, when a
+  form closes, did not change. The keys are `delete` and `cancel`, which every app that
+  mounts the editor already defines. `treedb_delete_question.wiring.test.js` holds it:
+  only the red button publishes `EV_DELETE_RECORD`.
+
 ## 7.32.14 (2026-12-02)
 
 - **The answers of a confirm dialog have the order of Android, iOS, macOS and GNOME:
