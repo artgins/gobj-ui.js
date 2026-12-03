@@ -5908,8 +5908,8 @@ confirm_then(gobj, /* i18n: C_YUI_FORM_I18N_KEYS */ kw.warning || "all changes w
   backend's comment, a topic or column name, a gclass name, a host's own key
   in its config, a DOM node. The literals inside it (`"print-tranger failed"`
   above) are still read.
-- `i18n: <NAME>_I18N_KEYS` (several by commas) -- the keys come from those
-  published lists. The keys of the marked expression that the reader CAN
+- `i18n: <NAME>_I18N_KEYS` (several by commas, on one line or more) -- the
+  keys come from those published lists. The keys of the marked expression that the reader CAN
   follow must be in them: a marker is a claim, and it is checked. A key BUILT
   at run time is published that way and marked with its list -- gui_agent's
   monitor names a control's label `monitor ${control}`, and publishes the six

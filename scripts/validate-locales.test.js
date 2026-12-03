@@ -511,6 +511,22 @@ describe("validate-locales", () => {
         expect_lines_clean(r.out, [3, 4]);
     });
 
+    test("a marker of several lists can take more than one line", () => {
+        let r = run({...BOTH({"listed": "Listed", "other": "Other", "own key": "Own"}), "src/main.js": [
+            `export const MY_VIEW_I18N_KEYS = ["listed"];`,
+            `export const MY_OTHER_I18N_KEYS = ["other"];`,
+            `const OWN = "own key";`,
+            `t(/* i18n: MY_VIEW_I18N_KEYS,`,
+            `           MY_OTHER_I18N_KEYS */ key_from_somewhere);`,   // fine
+            `t(/* i18n: MY_VIEW_I18N_KEYS,`,
+            `           MY_OTHER_I18N_KEYS */ OWN);`                   // "own key" is in neither list
+        ].join("\n")});
+        expect(r.out).not.toContain("TypeError");
+        expect(r.status).toBe(1);
+        expect(r.out).toMatch(/src\/main\.js:6: "own key" is marked as a key of MY_VIEW_I18N_KEYS, MY_OTHER_I18N_KEYS, and is not in it/);
+        expect_lines_clean(r.out, [4, 5]);
+    });
+
     test("a let a marker stands before is held to the marker: what it is given is read", () => {
         let r = run({...BOTH({"listed": "Listed", "one": "1", "two": "2"}), "src/main.js": [
             `export const MY_VIEW_I18N_KEYS = ["listed"];`,

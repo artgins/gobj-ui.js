@@ -5568,7 +5568,10 @@ function param_flows(node, scope, seen = new Set(), depth = 0)
  *  it, a property, or the whole call.
  */
 const MARKER_START_RE = /^\s*i18n\s*:/;
-const MARKER_RE = /^\s*i18n\s*:\s*(.*?)\s*$/;
+/*  [\s\S]: a marker of several lists can go on over more than one line.
+ *  Up to 7.32.17 `.` stopped at the line end, match() gave null, and the
+ *  script died on a TypeError.  */
+const MARKER_RE = /^\s*i18n\s*:\s*([\s\S]*?)\s*$/;
 const MARKER_LIST_RE = /^[A-Za-z_$][\w$]*_I18N_KEYS$/;
 
 /***************************************************************
