@@ -34,7 +34,7 @@ const {
     SDATA, SDATA_END, data_type_t, event_flag_t,
     gclass_create,
     gobj_start_up, gobj_create_yuno, gobj_create, gobj_create_service,
-    gobj_start, gobj_send_event, gobj_write_attr,
+    gobj_start, gobj_send_event, gobj_write_attr, gobj_read_attr,
     gobj_change_state, gobj_current_state,
     set_log_callback,
 } = gobj_js;
@@ -884,5 +884,111 @@ describe("the topics in alphabetical order", () => {
         expect(load_descs("to2", false)).toEqual([
             "__icons__", "controllers", "device_types", "places", "users"
         ]);
+    });
+});
+
+/*
+ *  The view is a NAMED SERVICE with its answer and the node events
+ *  public: that is how its transport delivers them. So a frame that a
+ *  peer addresses to the name reaches it by another transport too -- a
+ *  node behind a control center writes the name its answer goes to, and
+ *  an app with two backends has two transports. Up to 7.32.17 the view
+ *  took it from any of them: one node's schema or records painted in the
+ *  view of another. What the backend says is taken from the view's own
+ *  transport only.
+ */
+describe("what the backend says comes from the view's transport only", () => {
+
+    function other_transport(name)
+    {
+        const other = gobj_create_service(`${name}_other`, "C_TEST_REMOTE", {}, yuno);
+        gobj_change_state(other, "ST_SESSION");
+        return other;
+    }
+
+    function drops()
+    {
+        return logged.filter((l) => l.level === "warning" &&
+            l.msg.includes("which is not the transport of this view"));
+    }
+
+    test("a `nodes` answer of another transport fills no table; the view's own does", () => {
+        const {shell, topics} = build("tt1");
+        yui_shell_set_connection_state(shell, true);
+        const other = other_transport("tt1");
+
+        gobj_send_event(topics, "EV_MT_COMMAND_ANSWER",
+            nodes_answer_of("users", [{id: "forged"}]), other);
+        expect(loaded).toEqual([]);
+        expect(drops().length).toBe(1);
+        expect(drops()[0].msg).toContain("EV_MT_COMMAND_ANSWER from 'C_TEST_REMOTE^tt1_other'");
+
+        gobj_send_event(topics, "EV_MT_COMMAND_ANSWER",
+            nodes_answer_of("users", [{id: "x"}]), remote);
+        expect(loaded).toEqual([{topic: "users", rows: [{id: "x"}]}]);
+        expect(errors()).toEqual([]);
+    });
+
+    test("a `descs` answer of another transport rewrites no schema", () => {
+        const {topics} = build("tt2");
+        const other = other_transport("tt2");
+        const before = gobj_read_attr(topics, "descs");
+        gobj_send_event(topics, "EV_MT_COMMAND_ANSWER", {
+            result: 0, comment: "", data: {forged: {topic_name: "forged", cols: {}}},
+            __md_iev__: {command_stack: [{command: "descs", kw: {}}]}
+        }, other);
+        expect(gobj_read_attr(topics, "descs")).toEqual(before);
+        expect(commands.filter((c) => c.command === "nodes")).toEqual([]);
+    });
+
+    test("the node events of another transport change no row", () => {
+        const {shell, topics, forms} = build("tt3");
+        yui_shell_set_connection_state(shell, true);
+        forms.roles.rows.add("admin");
+        const other = other_transport("tt3");
+
+        gobj_send_event(topics, "EV_TREEDB_NODE_UPDATED", {
+            treedb_name: "treedb_test", topic_name: "users", node: {id: "x", name: "forged"}
+        }, other);
+        for(const event of ["EV_TREEDB_NODE_LINKED", "EV_TREEDB_NODE_UNLINKED"]) {
+            gobj_send_event(topics, event, {
+                treedb_name: "treedb_test", hook_name: "users",
+                parent_topic_name: "roles", parent_id: "admin",
+                child_topic_name: "users", child_id: "alice"
+            }, other);
+        }
+        expect(updated).toEqual([]);
+        expect(commands.filter((c) => c.command === "node")).toEqual([]);
+
+        gobj_send_event(topics, "EV_TREEDB_NODE_UPDATED", {
+            treedb_name: "treedb_test", topic_name: "users", node: {id: "x", name: "stored"}
+        }, remote);
+        expect(updated).toEqual([{topic: "users", rows: [{id: "x", name: "stored"}]}]);
+        expect(errors()).toEqual([]);
+    });
+
+    test("a burst of them is one warning, and the next one says the count", () => {
+        const {topics} = build("tt4");
+        const other = other_transport("tt4");
+        for(let i = 0; i < 20; i++) {
+            gobj_send_event(topics, "EV_TREEDB_NODE_DELETED", {
+                treedb_name: "treedb_test", topic_name: "users", node: {id: `n${i}`}
+            }, other);
+        }
+        expect(drops().length).toBe(1);
+        expect(drops()[0].msg).toContain("(1 since the last warning)");
+
+        /*  A minute later: the 19 kept quiet, and this one.  */
+        const now = performance.now();
+        const clock = vi.spyOn(performance, "now").mockReturnValue(now + 61 * 1000);
+        try {
+            gobj_send_event(topics, "EV_TREEDB_NODE_DELETED", {
+                treedb_name: "treedb_test", topic_name: "users", node: {id: "late"}
+            }, other);
+        } finally {
+            clock.mockRestore();
+        }
+        expect(drops().length).toBe(2);
+        expect(drops()[1].msg).toContain("(20 since the last warning)");
     });
 });

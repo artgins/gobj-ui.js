@@ -539,3 +539,46 @@ describe("a write with the transport out of session", () => {
         }
     });
 });
+
+/*
+ *  The editor is a NAMED SERVICE with its answer public, so a peer that
+ *  addresses a frame to its name reaches it by another transport (a node
+ *  behind a control center, the second backend of an app). Up to 7.32.17
+ *  it took the schema that any of them sent, and a Save wrote it into the
+ *  treedb of its own transport. The answer is taken from the editor's own
+ *  transport only.
+ */
+describe("an answer comes from the editor's transport only", () => {
+
+    test("the load answered by another transport is not taken; the editor's own is", () => {
+        const {editor, remote} = build("ot1", false);
+        const other = gobj_create_service("ot1_other", "C_TEST_REMOTE", {}, yuno);
+        gobj_change_state(other, "ST_SESSION");
+        const asked = take("nodes");
+        expect(asked.length).toBe(3);
+
+        for(const c of asked) {
+            answer(editor, other, c, 0, JSON.parse(JSON.stringify(RECORDS[c.kw.topic_name])));
+        }
+        expect(gobj_current_state(editor)).toBe("ST_LOADING");
+        expect(warnings().filter((m) =>
+            m.includes("EV_MT_COMMAND_ANSWER from 'C_TEST_REMOTE^ot1_other'")).length).toBe(1);
+
+        for(const c of asked) {
+            answer(editor, remote, c, 0, JSON.parse(JSON.stringify(RECORDS[c.kw.topic_name])));
+        }
+        expect(gobj_current_state(editor)).toBe("ST_TREEDBS");
+        expect(errors()).toEqual([]);
+    });
+
+    test("the answer of a write sent by another transport settles nothing", () => {
+        const {editor, remote, host} = build("ot2", true);
+        const other = gobj_create_service("ot2_other", "C_TEST_REMOTE", {}, yuno);
+        gobj_change_state(other, "ST_SESSION");
+        const write = start_a_write(editor, host);
+        answer(editor, other, write, 0, {id: "db.users.name", value: "name"});
+        expect(gobj_current_state(editor)).toBe("ST_SAVING");
+        answer(editor, remote, write, 0, {id: "db.users.name", value: "name"});
+        expect(gobj_current_state(editor)).not.toBe("ST_SAVING");
+    });
+});

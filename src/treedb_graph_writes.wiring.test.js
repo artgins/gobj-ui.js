@@ -318,3 +318,76 @@ describe("EV_RECORD_WRITTEN carries what it says", () => {
         expect(written).toEqual([]);
     });
 });
+
+/*
+ *  The graph is a NAMED SERVICE with its answer and the node events
+ *  public, so a peer that addresses a frame to its name reaches it by
+ *  another transport (a node behind a control center, the second
+ *  backend of an app). Up to 7.32.17 it drew what any of them said.
+ *  What the backend says is taken from the graph's own transport only.
+ */
+describe("what the backend says comes from the graph's transport only", () => {
+
+    function other_transport(name)
+    {
+        const other = gobj_create_service(`${name}_other`, "C_TEST_REMOTE", {}, yuno);
+        gobj_change_state(other, "ST_SESSION");
+        return other;
+    }
+
+    function said(event)
+    {
+        return told.filter((t) => t.event === event);
+    }
+
+    test("a `descs` answer of another transport draws nothing; the graph's own does", () => {
+        const {remote, host} = build("x1");
+        const other = other_transport("x1");
+        const descs = {
+            result: 0, comment: "", data: {forged: {topic_name: "forged", cols: {}}},
+            __md_iev__: {command_stack: [{command: "descs", kw: {}}]}
+        };
+        gobj_send_event(host, "EV_MT_COMMAND_ANSWER", descs, other);
+        expect(said("EV_DESCS")).toEqual([]);
+        expect(commands).toEqual([]);
+        expect(logged.filter((l) => l.level === "warning" &&
+            l.msg.includes("which is not the transport of this view")).length).toBe(1);
+
+        gobj_send_event(host, "EV_MT_COMMAND_ANSWER", descs, remote);
+        expect(said("EV_DESCS").length).toBe(1);
+    });
+
+    test("a write answer of another transport is reported to nobody", () => {
+        const {remote, host, engine} = build("x2");
+        const other = other_transport("x2");
+        gobj_send_event(host, "EV_UPDATE_NODE", {
+            topic_name: "yunos", record: {id: "1", x: 1}
+        }, engine);
+        const [write] = commands;
+        answer(host, other, write, 0, "", {id: "1", x: 666});
+        expect(written).toEqual([]);
+        answer(host, remote, write, 0, "", {id: "1", x: 1});
+        expect(written.length).toBe(1);
+    });
+
+    test("the node events of another transport move no node", () => {
+        const {remote, host} = build("x3");
+        const other = other_transport("x3");
+        const node_kw = {treedb_name: "treedb_test", topic_name: "yunos", node: {id: "forged"}};
+        gobj_send_event(host, "EV_TREEDB_NODE_CREATED", node_kw, other);
+        gobj_send_event(host, "EV_TREEDB_NODE_UPDATED", node_kw, other);
+        gobj_send_event(host, "EV_TREEDB_NODE_DELETED", node_kw, other);
+        for(const event of ["EV_TREEDB_NODE_LINKED", "EV_TREEDB_NODE_UNLINKED"]) {
+            gobj_send_event(host, event, {
+                treedb_name: "treedb_test", hook_name: "yunos",
+                parent_topic_name: "realms", parent_id: "r1",
+                child_topic_name: "yunos", child_id: "1"
+            }, other);
+        }
+        expect(told).toEqual([]);
+        expect(commands).toEqual([]);
+
+        gobj_send_event(host, "EV_TREEDB_NODE_CREATED", node_kw, remote);
+        expect(said("EV_NODE_CREATED").length).toBe(1);
+    });
+});

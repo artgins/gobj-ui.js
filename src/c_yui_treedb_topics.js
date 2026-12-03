@@ -73,6 +73,7 @@ import {
     yui_shell_previous_route,
 } from "./c_yui_shell.js";
 import {nodes_answer} from "./nodes_answer.js";
+import {sent_by_transport} from "./sent_by_transport.js";
 import {
     ICONS_TOPIC,
     yui_icons_set_user,
@@ -2356,6 +2357,10 @@ function refuse_if_readonly(gobj, event)
  ************************************************************/
 function ac_mt_command_answer(gobj, event, kw, src)
 {
+    if(!sent_by_transport(gobj, event, src)) {
+        return -1;      // Warning already logged, once a minute
+    }
+
     let webix_msg = kw;
 
     let result;
@@ -2997,6 +3002,10 @@ function ac_hide(gobj, event, kw, src)
  ********************************************/
 function ac_treedb_node_created(gobj, event, kw, src)
 {
+    if(!sent_by_transport(gobj, event, src)) {
+        return -1;      // Warning already logged, once a minute
+    }
+
     let treedb_name = kw_get_str(gobj, kw, "treedb_name", "", 0);
     let topic_name = kw_get_str(gobj, kw, "topic_name", "", 0);
     let node = kw_get_dict_value(gobj, kw, "node", null, 0);
@@ -3022,6 +3031,10 @@ function ac_treedb_node_created(gobj, event, kw, src)
  ********************************************/
 function ac_treedb_node_updated(gobj, event, kw, src)
 {
+    if(!sent_by_transport(gobj, event, src)) {
+        return -1;      // Warning already logged, once a minute
+    }
+
     let treedb_name = kw_get_str(gobj, kw, "treedb_name", "", 0);
     let topic_name = kw_get_str(gobj, kw, "topic_name", "", 0);
     let node = kw_get_dict_value(gobj, kw, "node", null, 0);
@@ -3053,6 +3066,10 @@ function ac_treedb_node_updated(gobj, event, kw, src)
  ********************************************/
 function ac_treedb_node_linked(gobj, event, kw, src)
 {
+    if(!sent_by_transport(gobj, event, src)) {
+        return -1;      // Warning already logged, once a minute
+    }
+
     let treedb_name = kw_get_str(gobj, kw, "treedb_name", "", 0);
     let parent_topic_name = kw_get_str(gobj, kw, "parent_topic_name", "", 0);
     let parent_id = kw_get_str(gobj, kw, "parent_id", "", 0);
@@ -3077,6 +3094,10 @@ function ac_treedb_node_linked(gobj, event, kw, src)
  ********************************************/
 function ac_treedb_node_deleted(gobj, event, kw, src)
 {
+    if(!sent_by_transport(gobj, event, src)) {
+        return -1;      // Warning already logged, once a minute
+    }
+
     let treedb_name = kw_get_str(gobj, kw, "treedb_name", "", 0);
     let topic_name = kw_get_str(gobj, kw, "topic_name", "", 0);
     let node = kw_get_dict_value(gobj, kw, "node", null, 0);

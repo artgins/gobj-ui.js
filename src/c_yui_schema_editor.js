@@ -125,6 +125,7 @@ import {
 } from "@yuneta/gobj-js";
 import {yui_tint} from "./bulma_tint.js";
 import {host_draft_ids} from "./host_drafts.js";
+import {sent_by_transport} from "./sent_by_transport.js";
 
 import "./c_yui_schema_editor.css";
 import "./yui_toolbar.css";     /*  `selected_state`, the export's chosen view  */
@@ -3492,6 +3493,10 @@ function adopt_seg(gobj, seg)
  ***************************************************************/
 function ac_mt_command_answer(gobj, event, kw, src)
 {
+    if(!sent_by_transport(gobj, event, src)) {
+        return -1;      // Warning already logged, once a minute
+    }
+
     let priv = gobj.priv;
     let result = kw.result;
     let comment = kw.comment;

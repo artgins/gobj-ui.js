@@ -804,6 +804,33 @@ The hosted gclass must declare the attr the transport is injected under
 `EVF_PUBLIC_EVENT` on whatever arrives from the backend — the ievent drops
 events that are not public.
 
+**A public event can come by another transport.** `C_IEVENT_CLI` delivers a
+frame with a `dst_service` to the service of that name that has the event
+public, and the peer writes that name. A control center hands the browser the
+answer of a node addressed to the name that the node wrote. An app with two
+backends has two transports, and each one reaches the views of both. So the
+treedb views (`C_YUI_TREEDB_TOPICS`, `C_YUI_TREEDB_GRAPH`,
+`C_YUI_SCHEMA_EDITOR`) take `EV_MT_COMMAND_ANSWER` and the `EV_TREEDB_NODE_*`
+events only when their `src` is the view's `gobj_remote_yuno`. They drop any
+other with a WARNING, one a minute per view, with the count of the drops:
+
+```
+C_YUI_TREEDB_TOPICS^treedb_view_a: EV_MT_COMMAND_ANSWER from 'C_IEVENT_CLI^backend_b',
+which is not the transport of this view: dropped (1 since the last warning)
+```
+
+A `C_IEVENT_CLI` is the `src` of every frame that it delivers. A routing
+adapter must hand the view its answers and its node events as itself:
+
+```js
+/*  In the adapter, the gobj_remote_yuno of the view  */
+gobj_send_event(view, "EV_MT_COMMAND_ANSWER", kw, gobj);    // src: the adapter
+gobj_publish_event(gobj, "EV_TREEDB_NODE_UPDATED", kw);     // src: the adapter
+```
+
+Up to 7.32.17 the views took these events from any gobj. One backend then
+painted its schema or its records in the view of another.
+
 **The service name must be unique per mount**, and a duplicate is dangerous
 precisely because it is not fatal: gobj-js logs *"service ALREADY REGISTERED.
 Will be UPDATED"* and **rebinds the name**, so two mounts of one route would
