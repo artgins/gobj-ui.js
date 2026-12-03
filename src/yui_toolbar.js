@@ -77,17 +77,21 @@ function yui_toolbar(attrs={}, items = [])
     /*
      *  Scroll by most of the visible width so a click makes a real jump,
      *  with a sane floor when the toolbar is very narrow.
+     *
+     *  At once, never a slide: no animations. `instant` and not `auto`,
+     *  which takes the CSS `scroll-behavior` (an app's stylesheet can
+     *  make it smooth). Up to 7.32.17 it was 'smooth'.
      */
     function scroll_step() {
         return Math.max(80, Math.round($container.clientWidth * 0.8));
     }
     function cb_left_arrow(evt) {
         evt.stopPropagation();
-        $container.scrollBy({left: -scroll_step(), behavior: 'smooth'});
+        $container.scrollBy({left: -scroll_step(), behavior: 'instant'});
     }
     function cb_right_arrow(evt) {
         evt.stopPropagation();
-        $container.scrollBy({left: scroll_step(), behavior: 'smooth'});
+        $container.scrollBy({left: scroll_step(), behavior: 'instant'});
     }
 
     let wasConnected = false;
