@@ -5,7 +5,7 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased
+## 7.33.0 (2026-12-03)
 
 - SHELL.md: the example of an integration in an app creates the shell as a pure child and
   starts it with `gobj_start_tree()`, never as a service. Up to 7.32.17 it showed the default
@@ -85,6 +85,8 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   shell takes. Up to 7.32.17 it showed `{"target": {...}}`, which mounts nothing.
 - The QA scripts of `test-app` add `Playwright` to the user agent of their browser, so
   that webstats does not count a test run as a visitor. They open a local server only.
+- The demo (`test-app`) takes i18next ^27.2.10, vite ^8.4.1, vitest ^5.1.2 and playwright
+  ^1.65.2. The package itself has no newer dependency, and `npm audit` finds nothing.
 
 - **A mark of work in progress always moves** (the user, 2026-12-02): a spinner
   (`.loader`), a button with `is-loading` and a `progress` with no value, also under
