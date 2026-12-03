@@ -709,8 +709,10 @@ action in progress). Either way the event arrives once per showing.
   itself* is unresolvable shows the loud misconfig placeholder.
 - **Outgoing event**: `EV_ROUTE_CHANGED` (with `route` full path,
   `base` declared route, `subpath` trailing view-owned part, `item`,
-  `parent_item`, `stage`, `menu_id`). Navs consume it to mark the
-  active item; views subscribe to react to subpath changes.
+  `parent_item`, `stage`, `menu_id`, `from_history`). Navs consume it to
+  mark the active item. Views subscribe to react to subpath changes.
+  `from_history` is `true` for a Back, a Forward or a reload: the route
+  is a place the user saw, and a view does not redirect it (ROUTING.md §2).
 - **Back button closes overlays** (`use_hash` only): a modal
   (`yui_shell_show_modal`), a confirm dialog (`yui_shell_confirm_*`)
   and a floating `C_YUI_WINDOW` (no dock `manager`) register with the
@@ -753,10 +755,12 @@ Published events:
   defaults and routes that ultimately fail. Subscribers are
   optional (the event carries `EVF_NO_WARN_SUBS`).
 - `EV_ROUTE_CHANGED` — `{ route, base, subpath, item, parent_item,
-  stage, menu_id }`. The
+  stage, menu_id, from_history }`. The
   fact event, published after a navigation has fully succeeded:
   the previous view is hidden, the new view is mounted/shown, the
-  stage's `active_route` is updated.
+  stage's `active_route` is updated. `from_history` says that the
+  route is an entry of the session history that the user came back to
+  (Back, Forward, a reload), ROUTING.md §5.
 - `EV_NAV_ITEM_CLOSE` — `{ item_id, route, menu_id, zone }`. The ✕ of a
   closable tab of a child `C_YUI_NAV`, re-published for the app, which
   decides what closing it means.

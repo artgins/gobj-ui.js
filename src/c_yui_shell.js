@@ -268,6 +268,14 @@ let PRIVATE_DATA = {
      *  Navigation API's currententrychange before its popstate: which
      *  way a reader's traversal goes over dead entries.  */
     traverse_from:   -1,
+    /*  The hash a traversal of the session history (Back, Forward)
+     *  landed on, until the hashchange that follows it navigates:
+     *  that route is a place the reader saw (`from_history`).  */
+    history_hash:    "",
+    /*  The route being navigated is an entry of the session history:
+     *  set by the traversal's hashchange and by the first route of a
+     *  reloaded page, read by the EV_ROUTE_CHANGED that answers it.  */
+    route_from_history: false,
     entry_change_handler: null,
     popstate_handler: null,
     /*  Avatar item support — every toolbar item with type:"avatar"
@@ -389,6 +397,7 @@ function mt_start(gobj)
                  *  was put back (see on_traversal): the route did not
                  *  change, there is nothing to navigate to.  */
                 p.skip_hash = "";
+                p.history_hash = "";
                 p.last_hash = window.location.hash;
                 if(markers_now) {
                     push_pending_markers(gobj);
@@ -401,9 +410,12 @@ function mt_start(gobj)
                 drop_expected_pops(gobj);   // a back() of ours never landed
                 markers_now = true;
             }
+            let from_history = !empty_string(p.history_hash) &&
+                p.history_hash === window.location.hash;
+            p.history_hash = "";
             let route = hash_to_route(window.location.hash);
             if(!empty_string(route)) {
-                navigate_to(gobj, route);
+                navigate_browser_route(gobj, route, from_history);
             }
             p.last_hash = window.location.hash;
             if(markers_now) {
@@ -427,6 +439,9 @@ function mt_start(gobj)
             note_late_landing(gobj, ev);
             let from = p.traverse_from;
             p.traverse_from = -1;
+            /*  Only a traversal lands on an entry that exists: a push
+             *  (a link) fires popstate too, on a new one.  */
+            p.history_hash = (from >= 0)? window.location.hash : "";
             /*  A traversal that moved the hash is followed by a
              *  hashchange, QUEUED: it runs after this handler, and it is
              *  the one that navigates (and drains).  */
@@ -618,7 +633,7 @@ function mt_start(gobj)
                       config.shell.stages.main.default_route) || "";
     }
     if(!empty_string(initial)) {
-        navigate_to(gobj, initial);
+        navigate_browser_route(gobj, initial, reloaded_on_this_entry());
     } else {
         /*  No hash, no default_route, no stage default: tell the user loudly. */
         show_stage_placeholder(
@@ -676,6 +691,8 @@ function mt_stop(gobj)
         priv.entry_change_handler = null;
     }
     priv.traverse_from = -1;
+    priv.history_hash = "";
+    priv.route_from_history = false;
     /*  Nothing listens for the landings any more. An overlay that
      *  waited for one gets no marker: it says so, so neither a later
      *  dismissal retires one nor a traversal waits for it.  */
@@ -1495,6 +1512,52 @@ function route_to_hash(route)
 }
 
 /************************************************************
+ *  Navigate to a route the browser gave: `from_history` when it
+ *  is an entry of the session history the reader came back to (a
+ *  Back, a Forward, the page reloaded on it). Its EV_ROUTE_CHANGED
+ *  says so, so a view that redirects a route it is entered by
+ *  (C_YUI_NODE's `default_child`) shows the place the reader saw.
+ ************************************************************/
+function navigate_browser_route(gobj, route, from_history)
+{
+    let priv = gobj.priv;
+
+    priv.route_from_history = !!from_history;
+    navigate_to(gobj, route);
+    priv.route_from_history = false;
+}
+
+/************************************************************
+ *  The page was loaded again on the entry it is on now: a reload
+ *  (F5), or a Back or Forward that loaded the page again. Its
+ *  first route is then a place the reader saw. With the
+ *  Navigation API, the entry must still be the one the page was
+ *  loaded on: a shell started later (after a login), when the
+ *  reader has followed a link since, is on a new entry.
+ ************************************************************/
+function reloaded_on_this_entry()
+{
+    let type = "";
+    try {
+        let perf = window.performance;
+        let entries = (perf && typeof perf.getEntriesByType === "function")?
+            perf.getEntriesByType("navigation") : null;
+        type = (entries && entries.length > 0 && entries[0].type) || "";
+    } catch(e) {
+        log_warning(`C_YUI_SHELL: the type of the page load cannot be read: ${e}`);
+        return false;
+    }
+    if(type !== "reload" && type !== "back_forward") {
+        return false;
+    }
+    let nav = window.navigation;
+    if(nav && nav.activation && nav.activation.entry && nav.currentEntry) {
+        return nav.activation.entry.key === nav.currentEntry.key;
+    }
+    return true;
+}
+
+/************************************************************
  *  Navigate: make `route` active.  Both trailing args are internal;
  *  external callers omit them.
  *      depth    — the redirect-recursion counter (submenu default,
@@ -1881,6 +1944,11 @@ function navigate_to(gobj, route, depth, no_drain)
         }
     }
 
+    /*  Taken here: a navigation a subscriber starts while this one
+     *  is published is a new one, not a return to the history.  */
+    let from_history = priv.route_from_history === true;
+    priv.route_from_history = false;
+
     /*  Broadcast.  `menu_id` carries the owning primary menu so
      *  primary navs can short-circuit when the route belongs to a
      *  different menu — without it, two primary-style menus that
@@ -1893,7 +1961,8 @@ function navigate_to(gobj, route, depth, no_drain)
         item: entry.item,
         parent_item: entry.parent_item,
         stage: stage_name,
-        menu_id: entry.menu_id || ""
+        menu_id: entry.menu_id || "",
+        from_history: from_history
     });
 
     /*  A `keep_alive` (or `eager`) view is hidden on exit, not destroyed,

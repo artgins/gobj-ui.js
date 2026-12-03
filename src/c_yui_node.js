@@ -98,6 +98,10 @@
  *      REPLACE: the bare route was never a page the operator saw, so
  *      Back must not return to it.  A route from INSIDE the node (its
  *      backbar, its crumb) is taken as it is: it goes up to the index.
+ *      So is a route the reader comes BACK to (the shell's
+ *      `from_history`: Back, Forward, a reload): an entry of the
+ *      session history that holds a bare route is an index the
+ *      operator saw, and Back and Forward rewrite nothing.
  *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
@@ -1107,8 +1111,11 @@ function deactivate(gobj)
 /************************************************************
  *  The route ended at me and I declare `default_child`: the tail
  *  below me it opens, or "" for my index (bare_route_opens()).
- *  A remembered child that is gone gives way to the declared one;
- *  a declared one that is gone (removed at runtime) is an error.
+ *  The tail is the whole position my parent remembers, of any
+ *  depth ("github/x"): my child is its head, and the child takes
+ *  the rest as it takes any route. A remembered child that is
+ *  gone gives way to the declared one; a declared one that is
+ *  gone (removed at runtime) is an error.
  ************************************************************/
 function bare_route_tail(gobj, entering, position)
 {
@@ -1117,17 +1124,17 @@ function bare_route_tail(gobj, entering, position)
     if(!tail) {
         return "";
     }
-    if(!find_child(gobj, head_tail(tail).head)) {
-        tail = default_child;
+    if(find_child(gobj, head_tail(tail).head)) {
+        return tail;
     }
-    if(!find_child(gobj, tail)) {
+    if(!find_child(gobj, default_child)) {
         log_error(
             `${GCLASS_NAME} '${node_path_str(gobj)}': default_child ` +
             `'${default_child}' names no child of it — showing the index`
         );
         return "";
     }
-    return tail;
+    return default_child;
 }
 
 /************************************************************
@@ -1152,10 +1159,13 @@ function open_child(gobj, tail)
 /************************************************************
  *  Enter (or re-enter) the path with `subpath` as my tail.
  *  `position` is where my parent remembers the operator left me
- *  (its `remember_position`), "" for nothing.
+ *  (its `remember_position`), "" for nothing. `from_history`:
+ *  the route is an entry of the session history that the reader
+ *  came back to (Back, Forward, a reload), so it is a place they
+ *  saw, never one to redirect.
  *  Returns the new state name.
  ************************************************************/
-function activate(gobj, subpath, inherited_depth, position)
+function activate(gobj, subpath, inherited_depth, position, from_history)
 {
     let priv = gobj.priv;
     let {head, tail} = head_tail(subpath);
@@ -1163,8 +1173,8 @@ function activate(gobj, subpath, inherited_depth, position)
     let back_to_content = !!priv.content_gobj &&
         gobj_current_state(gobj) !== "ST_SELF";
     /*  From outside me: I was off the path, or still opening my child  */
-    let entering = gobj_current_state(gobj) === "ST_OFF" ||
-        !empty_string(priv.opening);
+    let entering = !from_history && (gobj_current_state(gobj) === "ST_OFF" ||
+        !empty_string(priv.opening));
     priv.opening = "";
 
     let info = resolve_path_info(gobj, subpath, inherited_depth);
@@ -1269,7 +1279,8 @@ function activate(gobj, subpath, inherited_depth, position)
     gobj_send_event(child, "EV_ACTIVATE", {
         subpath: tail,
         chrome_depth: priv.chrome_depth,
-        position: left_at
+        position: left_at,
+        from_history: from_history
     }, gobj);
     return "ST_CHILD";
 }
@@ -1426,7 +1437,8 @@ function ac_route_changed(gobj, event, kw, src)
     }
 
     priv.stage = stage;
-    gobj_change_state(gobj, activate(gobj, kw.subpath || "", null, ""));
+    gobj_change_state(gobj,
+        activate(gobj, kw.subpath || "", null, "", kw.from_history === true));
     return 0;
 }
 
@@ -1435,8 +1447,8 @@ function ac_route_changed(gobj, event, kw, src)
  ************************************************************/
 function ac_activate(gobj, event, kw, src)
 {
-    gobj_change_state(gobj,
-        activate(gobj, kw.subpath || "", kw.chrome_depth, kw.position || ""));
+    gobj_change_state(gobj, activate(gobj, kw.subpath || "", kw.chrome_depth,
+        kw.position || "", kw.from_history === true));
     return 0;
 }
 

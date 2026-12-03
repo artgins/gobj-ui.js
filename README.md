@@ -582,12 +582,26 @@ seen*:
 
   In a tree at `/versions`, a link to `#/versions/sdk` opens
   `#/versions/sdk/published`. The node changes the url with a replace, so
-  Back does not go to an index that the operator never saw. Four rules apply:
+  Back does not go to an index that the operator never saw. A page that a
+  link, a bookmark or a typed address opens on `#/versions/sdk` opens the
+  child too. Five rules apply:
 
   - If the parent has `remember_position`, the position that it remembers
-    for the node wins. The operator goes back to the child that they left.
+    for the node wins. The operator goes back to the place that they left,
+    at any depth. Example: `repos` is a child of `sdk` with children of its
+    own, and the operator left `#/versions/sdk/repos/x`. A link to
+    `#/versions/sdk` opens `#/versions/sdk/repos/x` again. A remembered
+    child that is gone gives way to the `default_child`.
   - A route from inside the node shows its index. Its backbar and its crumb
     in the path go up one level, and they keep that meaning.
+  - Back, Forward and a reload (F5) show the index too. They land on an
+    entry of the browser history, and an entry that holds the bare route is
+    an index that the operator saw. Back and Forward change no entry
+    (ROUTING.md §2), and F5 shows the page that was on the screen. The
+    shell tells these routes with `from_history: true` in its
+    `EV_ROUTE_CHANGED`. Without the Navigation API (`window.navigation`),
+    the shell cannot tell a Back from a link, so a Back to the index opens
+    the child again.
   - The value is the id of one of the node's `children`. If it names no
     child, the tree refuses the spec with an ERROR. A root takes the option
     in its `kw`. There a bad value is refused with an ERROR, and the root

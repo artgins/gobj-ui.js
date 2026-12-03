@@ -46,11 +46,30 @@ common routing bug (it silently breaks Back).
 | Situation | History op | Why |
 |---|---|---|
 | The user **moves to a new place** (opens a tab, a topic, a card, toggles a landing view) | **push** | Adds an entry so Back returns to where they were. |
-| A **redirect / normalize / restore** (unknown route → default, submenu parent → its default child, a `C_YUI_NODE` with `default_child` → that child, F5 re-landing on the last tab, "reflect a state we're already in") | **replace** | Must NOT add a bogus entry the user never chose. |
+| A **redirect / normalize / restore** (unknown route → default, submenu parent → its default child, a `C_YUI_NODE` with `default_child` → that child when a route enters the node, F5 re-landing on the last tab, "reflect a state we're already in") | **replace** | Must NOT add a bogus entry the user never chose. |
 | **Reacting to a hashchange** the browser already made (an `<a href="#…">` click, a Back/Forward) | **touch nothing** | The entry already exists; just mount the view. |
 
 **Rule of thumb:** if a human deliberately chose to go there, it's a **push**.
 If code decided for them (to fix up or restore the URL), it's a **replace**.
+
+**Back, Forward and a reload land where the user was.** They land on an
+entry of the session history, which holds a place the user saw. So a view
+that redirects the route that enters it does not redirect these routes. The
+shell tells them with `from_history: true` in `EV_ROUTE_CHANGED` (§5), and
+`C_YUI_NODE` reads it for `default_child`:
+
+```js
+// a view that opens a default place when a route enters it
+function ac_route_changed(gobj, event, kw, src)
+{
+    if(empty_string(kw.subpath) && !kw.from_history) {
+        open_default_place(gobj);       // a replace: a link entered here
+    } else {
+        show_position(gobj, kw.subpath); // the user saw this place
+    }
+    return 0;
+}
+```
 
 ---
 
@@ -119,9 +138,17 @@ The shell emits two events (both carry the full picture):
 
 - `EV_ROUTE_REQUESTED {route, from}` — an audit witness, published *before* any
   work, for every requested route (including redirects and failures).
-- `EV_ROUTE_CHANGED {route, base, subpath, item, parent_item, stage, menu_id}` —
-  published after the view for `base` is mounted/shown. `base` is the declared
-  route the view is keyed by; `subpath` is the view's dynamic tail.
+- `EV_ROUTE_CHANGED {route, base, subpath, item, parent_item, stage, menu_id,
+  from_history}` — published after the view for `base` is mounted/shown.
+  `base` is the declared route the view is keyed by. `subpath` is the view's
+  dynamic tail. `from_history` is `true` when the route is an entry of the
+  session history that the user came back to: a Back or a Forward (told by the
+  Navigation API's `currententrychange` of type `traverse`), or the first
+  route of a page that was reloaded (F5), or loaded again by Back or Forward,
+  on the entry that it is still on (the page's navigation type, `reload` or
+  `back_forward`). A link, `yui_shell_navigate()` and a redirect give
+  `false`, and so does every route in a browser without the Navigation API,
+  except the first route of a reloaded page.
 
 **A view's contract:**
 1. On `EV_ROUTE_CHANGED` for *its* `base`, apply `subpath` to its own state
