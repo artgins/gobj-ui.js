@@ -4566,9 +4566,18 @@ A column whose cell shows something else than its value (a boolean drawn as
 shows, and the row passes when that text holds the term:
 
 ```js
-{title: t("status"), field: "disabled",
- headerFilterFunc: yui_text_filter((d) => t(d.disabled ? "disabled" : "enabled"))}
+{title: t("created"), field: "time",
+ headerFilterFunc: yui_text_filter((d) => fmt_date_time(d.time))}
 ```
+
+Do not use it for a column of states when the word of one state holds the
+word of another. In Spanish "Habilitado" is inside "Deshabilitado". In English
+"Connected" is inside "Disconnected". A search of any part of the text then
+cannot show one state alone. For such a column, compare the term with the
+start of each word of the text, or give the column a list. The tables of
+users in gui_agent and of connections in gui_treedb compare from the start of
+each word: there "habilitado" finds only "Habilitado", and "conn" finds
+"Connected" and "Connecting".
 
 A tree table (`dataTree`) filters each column with
 `yui_tree_filter(text_of)`. Tabulator filters a tree from its roots, so a

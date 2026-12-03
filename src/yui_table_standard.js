@@ -272,8 +272,15 @@ function yui_table_filters(columns)
  *  plain text filter compares the VALUE, so "enabled" finds nothing
  *  in a column of `false`.
  *
- *      {title: t("status"), field: "disabled",
- *       headerFilterFunc: yui_text_filter((d) => t(d.disabled ? "disabled" : "enabled"))}
+ *      {title: t("created"), field: "time",
+ *       headerFilterFunc: yui_text_filter((d) => fmt_date_time(d.time))}
+ *
+ *  NOT for a column of STATES whose words hold one another: in
+ *  Spanish "Habilitado" is inside "Deshabilitado", in English
+ *  "Connected" inside "Disconnected", so a search of any part of the
+ *  text cannot isolate one state. Compare from the start of each word
+ *  there (the apps gui_agent and gui_treedb do), or give the column a
+ *  list.
  *
  *  `yui_table_filters()` then gives the column its text box.
  ***************************************************************/
