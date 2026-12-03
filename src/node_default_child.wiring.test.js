@@ -45,6 +45,7 @@ const {register_c_yui_nav} = await import("./c_yui_nav.js");
 const logged = [];
 const alive = [];
 const routes = [];
+const actions = [];         /*  the hash each action route fired on  */
 let yuno = null;
 let seq = 0;
 
@@ -119,6 +120,20 @@ function install_history(load, hash)
         }
         session.entries[session.index] = session.hash;
     };
+    /*  A push by code: a new entry, said by the Navigation API, and
+     *  no popstate nor hashchange.  */
+    window.history.pushState = (state, title, url) => {
+        const from = {key: session.keys[session.index], index: session.index};
+        if(typeof url === "string" && url.includes("#")) {
+            session.hash = url.slice(url.indexOf("#"));
+        }
+        session.entries.splice(session.index + 1);
+        session.keys.splice(session.index + 1);
+        session.entries.push(session.hash);
+        session.keys.push(new_key());
+        session.index++;
+        say_entry_change("push", from);
+    };
     window.navigation = {
         get currentEntry() {
             return {key: session.keys[session.index], index: session.index};
@@ -183,10 +198,15 @@ beforeAll(async () => {
     /*  What the shell says of each route it shows.  */
     gclass_create(
         "C_TEST_DC_ROUTES",
-        [["EV_ROUTE_CHANGED", 0]],
+        [["EV_ROUTE_CHANGED", 0], ["EV_DC_ACTION", 0]],
         [["ST_IDLE", [
             ["EV_ROUTE_CHANGED", (gobj, event, kw) => {
                 routes.push({route: kw.route, from_history: kw.from_history});
+                return 0;
+            }, null],
+            /*  The event of an action route.  */
+            ["EV_DC_ACTION", () => {
+                actions.push(window.location.hash);
                 return 0;
             }, null]
         ]]],
@@ -212,6 +232,7 @@ beforeAll(async () => {
 beforeEach(() => {
     logged.length = 0;
     routes.length = 0;
+    actions.length = 0;
     install_history();
 });
 
@@ -257,27 +278,53 @@ function versions_kw(opts)
     return kw;
 }
 
+/*  The routes that redirect: a submenu parent (to its default child,
+ *  a root with a default_child of its own), and the three kinds of
+ *  action route that move to a resting route.  */
+function redirect_items()
+{
+    const action = (redirect) => ({kind: "action", event: "EV_DC_ACTION", redirect: redirect});
+    return [
+        {id: "sys", name: "sys", route: "/sys", submenu: {default: "/sys/tree", items: [
+            {id: "tree", name: "tree", route: "/sys/tree",
+                target: {stage: "main", gclass: "C_YUI_NODE", lifecycle: "keep_alive", kw: {
+                    node_id: "tree", base_route: "/sys/tree", default_child: "one",
+                    projection: {index: {layout: "cards"}, chrome: {layout: "tabs"}},
+                    children: [page("one"), page("two")]
+                }}}
+        ]}},
+        {id: "map", name: "map", route: "/map", target: action("stay")},
+        {id: "act-back", name: "act-back", route: "/act-back", target: action("back")},
+        {id: "act-go", name: "act-go", route: "/act-go", target: action("/versions/sdk")}
+    ];
+}
+
 function new_shell(opts)
 {
     const recorder = gobj_create(`dc_routes_${++seq}`, "C_TEST_DC_ROUTES", {}, yuno);
     alive.push(recorder);
+    let items = [
+        {id: "home", name: "home", route: "/home",
+            target: {stage: "main", gclass: "C_TEST_DC_VIEW", kw: {}}},
+        {id: "versions", name: "versions", route: "/versions",
+            target: {stage: "main", gclass: "C_YUI_NODE",
+                lifecycle: "keep_alive", kw: versions_kw(opts)}}
+    ];
+    if(opts.with_redirects) {
+        items = items.concat(redirect_items());
+    }
     const shell = gobj_create(`dc_shell_${++seq}`, "C_YUI_SHELL", {
         config: {
             shell: {
                 zones: {center: {host: "stage.main"}},
-                stages: {main: {zone: "center", default_route: "/home"}}
+                stages: {main: {zone: "center", default_route: opts.default_route || "/home"}}
             },
-            menu: {primary: {items: [
-                {id: "home", name: "home", route: "/home",
-                    target: {stage: "main", gclass: "C_TEST_DC_VIEW", kw: {}}},
-                {id: "versions", name: "versions", route: "/versions",
-                    target: {stage: "main", gclass: "C_YUI_NODE",
-                        lifecycle: "keep_alive", kw: versions_kw(opts)}}
-            ]}}
+            menu: {primary: {items: items}}
         },
         use_hash: true
     }, yuno);
     gobj_subscribe_event(shell, "EV_ROUTE_CHANGED", {}, recorder);
+    gobj_subscribe_event(shell, "EV_DC_ACTION", {}, recorder);
     gobj_start(shell);
     alive.unshift(shell);
     return shell;
@@ -583,6 +630,82 @@ describe("C_YUI_SHELL from_history", () => {
         new_shell({});
         await settle();
         expect(routes).toEqual([{route: "/home", from_history: false}]);
+    });
+
+    /*
+     *  A redirect is a route that code chose, never one of the entry:
+     *  the route a reload or a Back lands on is from the history, and
+     *  where the shell sends it next is not. Up to c4ff099 the nested
+     *  call of every redirect took the flag, and a node with a
+     *  default_child showed its index instead of the child.
+     */
+    test("F5 on a submenu parent: its default child is not from the history", async () => {
+        install_history("reload", "#/sys");
+        const shell = new_shell({with_redirects: true});
+        await settle();
+        expect(gobj_read_attr(shell, "current_route")).toBe("/sys/tree/one");
+        expect(routes).toEqual([
+            {route: "/sys/tree",     from_history: false},   // the submenu's default
+            {route: "/sys/tree/one", from_history: false}    // its default child
+        ]);
+        expect(session.entries).toEqual(["#/sys/tree/one"]);
+        expect(problems()).toEqual([]);
+    });
+
+    test("F5 on an unknown route: the default route is not from the history", async () => {
+        install_history("reload", "#/ghost");
+        const shell = new_shell({default_child: "published", default_route: "/versions/sdk"});
+        await settle();
+        expect(where(shell).route).toBe("/versions/sdk/published");
+        expect(routes[0]).toEqual({route: "/versions/sdk", from_history: false});
+        expect(problems()).toEqual([
+            "C_YUI_SHELL: unknown route '/ghost', redirecting to default '/versions/sdk'"
+        ]);
+    });
+
+    test("F5 with no hash: the default route is not from the history", async () => {
+        install_history("reload", "");
+        const shell = new_shell({default_child: "published", default_route: "/versions/sdk"});
+        await settle();
+        expect(where(shell).route).toBe("/versions/sdk/published");
+        expect(routes[0]).toEqual({route: "/versions/sdk", from_history: false});
+        expect(problems()).toEqual([]);
+    });
+
+    test("F5 on a stay action: the route mounted under it is not from the history", async () => {
+        install_history("reload", "#/map");
+        const shell = new_shell({
+            default_child: "published", default_route: "/versions/sdk", with_redirects: true
+        });
+        await settle();
+        expect(routes[0]).toEqual({route: "/versions/sdk", from_history: false});
+        expect(where(shell).showing).toBe("published");
+        expect(actions).toEqual(["#/map"]);
+        expect(problems()).toEqual([]);
+    });
+
+    for(const action of ["act-back", "act-go"]) {
+        test(`F5 on an action that moves on (${action}): where it goes is not from the history`, async () => {
+            install_history("reload", `#/${action}`);
+            const shell = new_shell({
+                default_child: "published", default_route: "/versions/sdk", with_redirects: true
+            });
+            await settle();
+            expect(routes[0]).toEqual({route: "/versions/sdk", from_history: false});
+            expect(where(shell).route).toBe("/versions/sdk/published");
+            expect(actions.length).toBe(1);
+            expect(problems()).toEqual([]);
+        });
+    }
+
+    test("the route that a reload lands on is still from the history", async () => {
+        /*  What the fix keeps: the first route itself, when the hash
+         *  names it.  */
+        install_history("reload", "#/versions/sdk");
+        const shell = new_shell({default_child: "published", default_route: "/home"});
+        await settle();
+        expect(routes).toEqual([{route: "/versions/sdk", from_history: true}]);
+        expect(where(shell).cards).toBe(true);
     });
 
     test("without the Navigation API a Back is not told, as before", async () => {

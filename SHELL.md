@@ -713,6 +713,8 @@ action in progress). Either way the event arrives once per showing.
   mark the active item. Views subscribe to react to subpath changes.
   `from_history` is `true` for a Back, a Forward or a reload: the route
   is a place the user saw, and a view does not redirect it (ROUTING.md §2).
+  A redirect from that route (a submenu default, the default route) gives
+  `false`.
 - **Back button closes overlays** (`use_hash` only): a modal
   (`yui_shell_show_modal`), a confirm dialog (`yui_shell_confirm_*`)
   and a floating `C_YUI_WINDOW` (no dock `manager`) register with the

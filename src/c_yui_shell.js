@@ -274,7 +274,8 @@ let PRIVATE_DATA = {
     history_hash:    "",
     /*  The route being navigated is an entry of the session history:
      *  set by the traversal's hashchange and by the first route of a
-     *  reloaded page, read by the EV_ROUTE_CHANGED that answers it.  */
+     *  reloaded page, taken by navigate_to() at its entry for the
+     *  EV_ROUTE_CHANGED of that route alone (a redirect gives false).  */
     route_from_history: false,
     entry_change_handler: null,
     popstate_handler: null,
@@ -627,13 +628,16 @@ function mt_start(gobj)
     window.addEventListener("keydown", priv.keydown_handler);
 
     let initial = hash_to_route(window.location.hash);
+    /*  Only a route that the entry holds is a place the reader saw: the
+     *  default route of an entry with no hash is one that code chose.  */
+    let from_hash = !empty_string(initial);
     if(empty_string(initial)) {
         initial = gobj_read_attr(gobj, "default_route") ||
                   (config.shell && config.shell.stages && config.shell.stages.main &&
                       config.shell.stages.main.default_route) || "";
     }
     if(!empty_string(initial)) {
-        navigate_browser_route(gobj, initial, reloaded_on_this_entry());
+        navigate_browser_route(gobj, initial, from_hash && reloaded_on_this_entry());
     } else {
         /*  No hash, no default_route, no stage default: tell the user loudly. */
         show_stage_placeholder(
@@ -1575,6 +1579,17 @@ function navigate_to(gobj, route, depth, no_drain)
     depth = depth || 0;
     route = normalize_route(route);
 
+    /*  Taken at the entry, by the route the browser gave only: every
+     *  redirect below (a submenu default, the default route, the mount
+     *  under a `stay`, an action that moves on) is a route that code
+     *  chose, and a navigation that a subscriber starts meanwhile is a
+     *  new one.  */
+    let from_history = false;
+    if(depth === 0) {
+        from_history = priv.route_from_history === true;
+        priv.route_from_history = false;
+    }
+
     /*  A redirect cycle (submenu default → unknown → default → …) is a
      *  config error; without a cap it recurses to a stack overflow that
      *  kills the app with a mute RangeError.  Fail loudly instead. */
@@ -1943,11 +1958,6 @@ function navigate_to(gobj, route, depth, no_drain)
             }
         }
     }
-
-    /*  Taken here: a navigation a subscriber starts while this one
-     *  is published is a new one, not a return to the history.  */
-    let from_history = priv.route_from_history === true;
-    priv.route_from_history = false;
 
     /*  Broadcast.  `menu_id` carries the owning primary menu so
      *  primary navs can short-circuit when the route belongs to a

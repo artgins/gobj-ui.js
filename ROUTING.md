@@ -148,7 +148,12 @@ The shell emits two events (both carry the full picture):
   on the entry that it is still on (the page's navigation type, `reload` or
   `back_forward`). A link, `yui_shell_navigate()` and a redirect give
   `false`, and so does every route in a browser without the Navigation API,
-  except the first route of a reloaded page.
+  except the first route of a reloaded page. Only the route that the entry
+  holds is `true`. Where the shell goes from it is a redirect: the default
+  child of a submenu, the default route of an unknown route or of an entry
+  with no hash, the route under a `stay` action, and the route that an action
+  moves on to. For example, F5 on `#/unknown` with the default route
+  `/versions/sdk` gives `{route: "/versions/sdk", from_history: false}`.
 
 **A view's contract:**
 1. On `EV_ROUTE_CHANGED` for *its* `base`, apply `subpath` to its own state
