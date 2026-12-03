@@ -7,6 +7,17 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+- **The treedb views take what the backend says from their own transport only.**
+  `C_YUI_TREEDB_TOPICS`, `C_YUI_TREEDB_GRAPH` and `C_YUI_SCHEMA_EDITOR` take
+  `EV_MT_COMMAND_ANSWER` and the `EV_TREEDB_NODE_*` events only when their `src` is the
+  `gobj_remote_yuno` of the view. Any other is dropped with a WARNING, one a minute per view,
+  with the count of the drops. Up to 7.32.17 they took these events from any gobj.
+  `C_IEVENT_CLI` gives a frame to the service that the frame names, whatever transport it
+  came by, and the peer writes the name. So a node behind a control center, or the second
+  backend of an app, painted its schema or its records in the view of another node, and an
+  operator who edited over them wrote into that other node. A host whose transport hands
+  answers to the view sends them as itself, as a `C_IEVENT_CLI` and the adapter of gui_agent
+  do. `treedb_view_frame_source.wiring.test.js` holds it. README (C_YUI_SERVICE_VIEW).
 - **Three new icons** (FontAwesome Free 7.3.1), asked by the SPA of a deploy center, whose
   controls shared a shape with another meaning:
     - `yi-cubes`, several cubes: a group of yunos such as a realm. The yuno is `yi-cube`,
@@ -31,7 +42,10 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   entry of the session history that the reader came back to: a Back or a Forward (the
   Navigation API's `currententrychange` of type `traverse`), or the first route of a page
   that was reloaded (F5) on that entry. A link, `yui_shell_navigate()` and a redirect give
-  `false`. Without the Navigation API a Back gives `false`, as before. A view that redirects
+  `false`. Only the route that the entry holds is `true`. Where the shell goes from it is a
+  redirect: the default child of a submenu, the default route of an unknown route or of a
+  page with no hash, the route under a `stay` action, and the route that an action moves on
+  to. Without the Navigation API a Back gives `false`, as before. A view that redirects
   the route that enters it reads it, so Back, Forward and F5 show the place that the reader
   saw (ROUTING.md §2). An app test that compares the whole kw of the event sees one more
   key.
