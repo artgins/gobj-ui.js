@@ -88,6 +88,17 @@
  *      deepest living ancestor — the tree is dynamic, so the ground
  *      CAN disappear under a bookmark.
  *
+ *      DEFAULT CHILD
+ *      -------------
+ *      A node whose index is not a landing (a branch with no content
+ *      of its own) declares `default_child`: a route that ENTERS it and
+ *      ends there opens that child instead, or the position its parent
+ *      remembers for it (`remember_position`), which wins.  The node
+ *      posts EV_OPEN_CHILD to itself and that action navigates with a
+ *      REPLACE: the bare route was never a page the operator saw, so
+ *      Back must not return to it.  A route from INSIDE the node (its
+ *      backbar, its crumb) is taken as it is: it goes up to the index.
+ *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
@@ -130,6 +141,7 @@ import {
     projection_renders,
     child_nav_items,
     nav_route_with_tail,
+    bare_route_opens,
     chrome_visible,
     normalize_spec,
     is_nav_mode,
@@ -182,6 +194,7 @@ SDATA(data_type_t.DTP_JSON,     "children",     0,  null,   "Declared child spec
 SDATA(data_type_t.DTP_STRING,   "base_route",   0,  "",     "ROOT only: the declared route the whole tree hangs from"),
 SDATA(data_type_t.DTP_STRING,   "tree_version", 0,  "",     "ROOT only: version of the tree CONTRACT (its paths are public urls)"),
 SDATA(data_type_t.DTP_STRING,   "nav_mode",     0,  "",     "ROOT only: how the way in is shown — stack|back|path. Empty: the reader's choice for the app, the shell's navigation preference (yui_shell_nav_mode), followed when it changes"),
+SDATA(data_type_t.DTP_STRING,   "default_child", 0,  "",     "Id of the child a route that enters this node and ends here opens (replace), instead of the index of its children. The position the parent remembers for this node (remember_position) wins. Empty: the index"),
 SDATA(data_type_t.DTP_BOOLEAN,  "remember_position", 0, false, "A nav item points at WHERE THE OPERATOR LEFT that child, not at its bare route: the tail last active under each child is remembered and appended. For a tree whose children are workspaces with a position inside them (a treedb and its open topic); off for one whose children are pages, where the item IS the destination"),
 
 SDATA(data_type_t.DTP_POINTER,  "$container",   0,  null,   "Root HTMLElement (shell view contract)"),
@@ -197,6 +210,7 @@ let PRIVATE_DATA = {
     content_gobj:   null,
     active_child:   null,   /*  child NODE gobj currently on the path    */
     remembered:     null,   /*  child id -> tail last active under it     */
+    opening:        "",     /*  the route EV_OPEN_CHILD goes to ("" = none pending) */
     chrome_depth:   null,   /*  effective for the active path (null = all) */
     distance:       0,      /*  segments from me down to the tip           */
     chain:          null,   /*  nodes from my child down to the tip        */
@@ -266,6 +280,18 @@ function mt_create(gobj)
                 gobj_send_event(gobj, "EV_ADD_NODE", {spec: spec}, gobj);
             }
         }
+    }
+
+    /*  A child spec was checked by normalize_spec(); a root is created
+     *  with its kw, so its default_child is checked here.  */
+    let default_child = gobj_read_attr(gobj, "default_child");
+    if(!empty_string(default_child) && !find_child(gobj, default_child)) {
+        log_error(
+            `${GCLASS_NAME} '${node_path_str(gobj)}': default_child ` +
+            `'${default_child}' names no child of it — refused, the route ` +
+            `to it shows its index`
+        );
+        gobj_write_attr(gobj, "default_child", "");
     }
 }
 
@@ -1064,6 +1090,7 @@ function deactivate(gobj)
 {
     let priv = gobj.priv;
 
+    priv.opening = "";
     if(priv.active_child) {
         gobj_send_event(priv.active_child, "EV_DEACTIVATE", {}, gobj);
         priv.active_child = null;
@@ -1078,16 +1105,67 @@ function deactivate(gobj)
 }
 
 /************************************************************
+ *  The route ended at me and I declare `default_child`: the tail
+ *  below me it opens, or "" for my index (bare_route_opens()).
+ *  A remembered child that is gone gives way to the declared one;
+ *  a declared one that is gone (removed at runtime) is an error.
+ ************************************************************/
+function bare_route_tail(gobj, entering, position)
+{
+    let default_child = gobj_read_attr(gobj, "default_child");
+    let tail = bare_route_opens(default_child, entering, position);
+    if(!tail) {
+        return "";
+    }
+    if(!find_child(gobj, head_tail(tail).head)) {
+        tail = default_child;
+    }
+    if(!find_child(gobj, tail)) {
+        log_error(
+            `${GCLASS_NAME} '${node_path_str(gobj)}': default_child ` +
+            `'${default_child}' names no child of it — showing the index`
+        );
+        return "";
+    }
+    return tail;
+}
+
+/************************************************************
+ *  Open the position below me that a bare route to me opens: on
+ *  the next turn, through EV_OPEN_CHILD, so the url changes from an
+ *  action and not from inside the route change that brought me
+ *  here.  Until then I paint nothing: the index would show for one
+ *  turn and go.
+ ************************************************************/
+function open_child(gobj, tail)
+{
+    let priv = gobj.priv;
+
+    deactivate(gobj);
+    priv.opening = nav_route_with_tail(route_of(gobj), tail);
+    if(gobj_post_event(gobj, "EV_OPEN_CHILD", {route: priv.opening}, gobj) < 0) {
+        priv.opening = "";   // Error already logged
+        render_self(gobj);
+    }
+}
+
+/************************************************************
  *  Enter (or re-enter) the path with `subpath` as my tail.
+ *  `position` is where my parent remembers the operator left me
+ *  (its `remember_position`), "" for nothing.
  *  Returns the new state name.
  ************************************************************/
-function activate(gobj, subpath, inherited_depth)
+function activate(gobj, subpath, inherited_depth, position)
 {
     let priv = gobj.priv;
     let {head, tail} = head_tail(subpath);
     /*  Coming back to a content I already built: it is told (EV_VIEW_SHOWN)  */
     let back_to_content = !!priv.content_gobj &&
         gobj_current_state(gobj) !== "ST_SELF";
+    /*  From outside me: I was off the path, or still opening my child  */
+    let entering = gobj_current_state(gobj) === "ST_OFF" ||
+        !empty_string(priv.opening);
+    priv.opening = "";
 
     let info = resolve_path_info(gobj, subpath, inherited_depth);
     priv.distance = info.distance;
@@ -1102,7 +1180,12 @@ function activate(gobj, subpath, inherited_depth)
      *  recording: navigating to a child's bare route IS the operator
      *  choosing its home, and the item must stop pointing at the topic
      *  they left three navigations ago.  */
+    let left_at = "";
     if(head) {
+        /*  Read before it is overwritten: a child with default_child opens it  */
+        if(gobj_read_bool_attr(gobj, "remember_position")) {
+            left_at = priv.remembered[head] || "";
+        }
         priv.remembered[head] = tail || "";
     }
 
@@ -1125,6 +1208,11 @@ function activate(gobj, subpath, inherited_depth)
     }
 
     if(!head) {
+        let opens = bare_route_tail(gobj, entering, position);
+        if(opens) {
+            open_child(gobj, opens);
+            return "ST_SELF";
+        }
         if(priv.active_child) {
             gobj_send_event(priv.active_child, "EV_DEACTIVATE", {}, gobj);
             priv.active_child = null;
@@ -1180,7 +1268,8 @@ function activate(gobj, subpath, inherited_depth)
     render_child(gobj, child);
     gobj_send_event(child, "EV_ACTIVATE", {
         subpath: tail,
-        chrome_depth: priv.chrome_depth
+        chrome_depth: priv.chrome_depth,
+        position: left_at
     }, gobj);
     return "ST_CHILD";
 }
@@ -1337,7 +1426,7 @@ function ac_route_changed(gobj, event, kw, src)
     }
 
     priv.stage = stage;
-    gobj_change_state(gobj, activate(gobj, kw.subpath || "", null));
+    gobj_change_state(gobj, activate(gobj, kw.subpath || "", null, ""));
     return 0;
 }
 
@@ -1346,7 +1435,8 @@ function ac_route_changed(gobj, event, kw, src)
  ************************************************************/
 function ac_activate(gobj, event, kw, src)
 {
-    gobj_change_state(gobj, activate(gobj, kw.subpath || "", kw.chrome_depth));
+    gobj_change_state(gobj,
+        activate(gobj, kw.subpath || "", kw.chrome_depth, kw.position || ""));
     return 0;
 }
 
@@ -1379,6 +1469,33 @@ function ac_nav_clicked(gobj, event, kw, src)
         return -1;
     }
     yui_shell_navigate(shell, route);
+    return 0;
+}
+
+/************************************************************
+ *  A bare route to me opened a child (open_child()): navigate
+ *  there, REPLACING the url.  Posted, so it runs after the route
+ *  change that brought me here; a route that came since then
+ *  (another activation, or I left the path) wins, and this one
+ *  is dropped.
+ ************************************************************/
+function ac_open_child(gobj, event, kw, src)
+{
+    let priv = gobj.priv;
+    let route = kw.route || "";
+
+    if(empty_string(route) || route !== priv.opening) {
+        return 0;
+    }
+    priv.opening = "";
+
+    let shell = yui_shell_of(gobj);
+    if(!shell) {
+        log_error(`${GCLASS_NAME} '${node_path_str(gobj)}': no shell to open '${route}'`);
+        render_self(gobj);
+        return -1;
+    }
+    yui_shell_navigate(shell, route, {replace: true});
     return 0;
 }
 
@@ -1492,6 +1609,9 @@ function ac_add_node(gobj, event, kw, src)
      *  graph) is declared in the config like every other one.  */
     if(spec.remember_position) {
         kw_child.remember_position = true;
+    }
+    if(spec.default_child) {
+        kw_child.default_child = spec.default_child;
     }
     let child = gobj_create_pure_child(spec.id, GCLASS_NAME, kw_child, gobj);
 
@@ -1875,7 +1995,8 @@ function create_gclass(gclass_name)
             ["EV_NAV_MODE_CHANGED",     ac_nav_mode_changed,    null],
             ["EV_SET_CONTENT",          ac_set_content,         null],
             ["EV_NODE_TREE_CHANGED",    ac_tree_changed,        null],
-            ["EV_DESTROY_NAVS",         ac_destroy_navs,        null]
+            ["EV_DESTROY_NAVS",         ac_destroy_navs,        null],
+            ["EV_OPEN_CHILD",           ac_open_child,          null]
         ]],
         ["ST_SELF", [
             ["EV_ROUTE_CHANGED",        ac_route_changed,       null],
@@ -1892,7 +2013,8 @@ function create_gclass(gclass_name)
             ["EV_NAV_MODE_CHANGED",     ac_nav_mode_changed,    null],
             ["EV_SET_CONTENT",          ac_set_content,         null],
             ["EV_NODE_TREE_CHANGED",    ac_tree_changed,        null],
-            ["EV_DESTROY_NAVS",         ac_destroy_navs,        null]
+            ["EV_DESTROY_NAVS",         ac_destroy_navs,        null],
+            ["EV_OPEN_CHILD",           ac_open_child,          null]
         ]],
         ["ST_CHILD", [
             ["EV_ROUTE_CHANGED",        ac_route_changed,       null],
@@ -1909,7 +2031,8 @@ function create_gclass(gclass_name)
             ["EV_NAV_MODE_CHANGED",     ac_nav_mode_changed,    null],
             ["EV_SET_CONTENT",          ac_set_content,         null],
             ["EV_NODE_TREE_CHANGED",    ac_tree_changed,        null],
-            ["EV_DESTROY_NAVS",         ac_destroy_navs,        null]
+            ["EV_DESTROY_NAVS",         ac_destroy_navs,        null],
+            ["EV_OPEN_CHILD",           ac_open_child,          null]
         ]]
     ];
 
@@ -1932,7 +2055,9 @@ function create_gclass(gclass_name)
         ["EV_SET_CONTENT",          0],
         ["EV_NODE_TREE_CHANGED",    0],
         /*  internal: posted to itself, the navs a render left  */
-        ["EV_DESTROY_NAVS",         0]
+        ["EV_DESTROY_NAVS",         0],
+        /*  internal: posted to itself, the child a bare route opens  */
+        ["EV_OPEN_CHILD",           0]
     ];
 
     __gclass__ = gclass_create(

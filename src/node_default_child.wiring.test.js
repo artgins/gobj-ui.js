@@ -1,0 +1,350 @@
+/***********************************************************************
+ *          node_default_child.wiring.test.js
+ *
+ *      A branch of a C_YUI_NODE tree whose index is not a landing (no
+ *      content, four children) declares `default_child`. A route that
+ *      enters the branch and ends there opens that child, with a
+ *      REPLACE of the url: Back does not return to an index nobody saw.
+ *      Where the parent remembers the operator left the branch
+ *      (`remember_position`) wins. A route from inside the branch (its
+ *      backbar, its crumb) goes up to its index. Without the option
+ *      nothing changes: the index of cards. A `default_child` that
+ *      names no child is refused, loudly.
+ *
+ *      Driven through the real C_YUI_SHELL (with the hash), C_YUI_NODE
+ *      and C_YUI_NAV on a document double, with a model of the session
+ *      history: an assignment to location.hash pushes an entry and
+ *      queues a hashchange, as a click on a link does; a replaceState
+ *      rewrites the current entry.
+ *
+ *          Copyright (c) 2026, ArtGins.
+ *          All Rights Reserved.
+ ***********************************************************************/
+import {describe, test, expect, beforeAll, beforeEach, afterEach} from "vitest";
+import {install_dom_double} from "../test/dom_double.js";
+
+install_dom_double();
+
+const {
+    SDATA, SDATA_END, data_type_t, gclass_create, gobj_write_attr, gobj_read_attr,
+    gobj_read_bool_attr, gobj_start_up, gobj_create_yuno, gobj_create,
+    gobj_start, gobj_stop, gobj_destroy, gobj_is_running, gobj_publish_event,
+    gobj_current_state, set_log_callback,
+} = await import("@yuneta/gobj-js");
+const {register_c_yui_shell} = await import("./c_yui_shell.js");
+const {register_c_yui_node} = await import("./c_yui_node.js");
+const {register_c_yui_nav} = await import("./c_yui_nav.js");
+
+const logged = [];
+const alive = [];
+let yuno = null;
+let seq = 0;
+
+/*  The session history: its entries (hashes) and the current one.  */
+const session = {entries: [], index: 0, hash: ""};
+
+function install_history()
+{
+    session.entries = [""];
+    session.index = 0;
+    session.hash = "";
+    Object.defineProperty(window.location, "hash", {
+        configurable: true,
+        get() {
+            return session.hash;
+        },
+        set(v) {
+            let h = String(v || "");
+            if(h && h.charAt(0) !== "#") {
+                h = "#" + h;
+            }
+            if(h === session.hash) {
+                return;
+            }
+            session.hash = h;
+            session.entries.splice(session.index + 1);
+            session.entries.push(h);
+            session.index++;
+            setTimeout(() => {
+                window.dispatchEvent(new Event("hashchange"));
+            }, 0);
+        }
+    });
+    window.history.replaceState = (state, title, url) => {
+        if(typeof url === "string" && url.includes("#")) {
+            session.hash = url.slice(url.indexOf("#"));
+        }
+        session.entries[session.index] = session.hash;
+    };
+}
+
+function next_task()
+{
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function settle()
+{
+    for(let i = 0; i < 6; i++) {
+        await next_task();
+    }
+}
+
+beforeAll(async () => {
+    const i18next = (await import("i18next")).default;
+    await i18next.init({lng: "en", resources: {}});
+    gobj_start_up(null, null, null, null, null, null, null);
+    set_log_callback((level, msg) => {
+        logged.push({level: String(level), msg: String(msg)});
+    });
+    gclass_create("C_TEST_DC_HOST", [], [["ST_IDLE", []]], {}, 0, [SDATA_END()], {}, 0, 0, 0, 0);
+    gclass_create(
+        "C_TEST_DC_VIEW", [], [["ST_IDLE", []]], {
+            mt_create: (gobj) => {
+                gobj_write_attr(gobj, "$container", document.createElement("div"));
+            }
+        }, 0, [
+            SDATA(data_type_t.DTP_POINTER, "$container", 0, null, "view root"),
+            SDATA_END()
+        ], {}, 0, 0, 0, 0
+    );
+    register_c_yui_shell();
+    register_c_yui_nav();
+    register_c_yui_node();
+    yuno = gobj_create_yuno("node_default_child_yuno", "C_TEST_DC_HOST", {});
+    gobj_start(yuno);
+});
+
+beforeEach(() => {
+    logged.length = 0;
+    install_history();
+});
+
+afterEach(async () => {
+    await settle();
+    for(const gobj of alive.splice(0)) {
+        if(gobj_is_running(gobj)) {
+            gobj_stop(gobj);
+        }
+        gobj_destroy(gobj);
+    }
+});
+
+const page = (id) => ({id: id, label: id, content: {gclass: "C_TEST_DC_VIEW", kw: {}}});
+
+/*  The shape of the request: /versions remembers positions, and its
+ *  child `sdk` has four children and no content of its own.  */
+function versions_kw(opts)
+{
+    const sdk = {
+        id: "sdk", label: "sdk",
+        projection: {index: {layout: "cards"}, chrome: {layout: "tabs"}},
+        children: [page("published"), page("github"), page("this-node"), page("source-nodes")]
+    };
+    if(opts.default_child !== undefined) {
+        sdk.default_child = opts.default_child;
+    }
+    const kw = {
+        node_id: "versions", base_route: "/versions",
+        projection: {index: {layout: "cards"}, chrome: {layout: "tabs"}},
+        children: [page("builds"), sdk]
+    };
+    if(opts.remember_position) {
+        kw.remember_position = true;
+    }
+    if(opts.root_default_child !== undefined) {
+        kw.default_child = opts.root_default_child;
+    }
+    return kw;
+}
+
+function new_shell(opts)
+{
+    const shell = gobj_create(`dc_shell_${++seq}`, "C_YUI_SHELL", {
+        config: {
+            shell: {
+                zones: {center: {host: "stage.main"}},
+                stages: {main: {zone: "center", default_route: "/home"}}
+            },
+            menu: {primary: {items: [
+                {id: "home", name: "home", route: "/home",
+                    target: {stage: "main", gclass: "C_TEST_DC_VIEW", kw: {}}},
+                {id: "versions", name: "versions", route: "/versions",
+                    target: {stage: "main", gclass: "C_YUI_NODE",
+                        lifecycle: "keep_alive", kw: versions_kw(opts)}}
+            ]}}
+        },
+        use_hash: true
+    }, yuno);
+    gobj_start(shell);
+    alive.push(shell);
+    return shell;
+}
+
+/*  A link clicked: the browser pushes the hash, the shell mounts on
+ *  the hashchange, and whatever the node posts runs after it.  */
+async function go(route)
+{
+    window.location.hash = "#" + route;
+    await settle();
+}
+
+function tree_of(shell)
+{
+    return shell.priv.stages.main.items["/versions"];
+}
+
+function child_of(node, id)
+{
+    return node.priv.children.find((c) => gobj_read_attr(c, "node_id") === id) || null;
+}
+
+/*  What the operator sees of `sdk`, and where the url is.  */
+function where(shell)
+{
+    const sdk = child_of(tree_of(shell), "sdk");
+    const $body = sdk.priv.$body;
+    return {
+        route:   gobj_read_attr(shell, "current_route"),
+        state:   gobj_current_state(sdk),
+        showing: sdk.priv.active_child ? gobj_read_attr(sdk.priv.active_child, "node_id") : "",
+        cards:   !!$body.querySelector(".NODE_INDEX")
+    };
+}
+
+function problems()
+{
+    return logged.filter((l) => l.level === "error" || l.level === "warning").map((l) => l.msg);
+}
+
+describe("C_YUI_NODE default_child", () => {
+
+    test("a route that enters the node opens its default child, replacing the url", async () => {
+        const shell = new_shell({default_child: "published", remember_position: true});
+        await settle();
+        expect(session.entries).toEqual(["#/home"]);
+
+        window.location.hash = "#/versions/sdk";
+        await next_task();      // the hashchange: the shell mounts the route
+        /*  The node posted the opening: nothing is painted meanwhile,
+         *  not the index for one turn.  */
+        expect(where(shell)).toEqual({
+            route: "/versions/sdk", state: "ST_SELF", showing: "", cards: false
+        });
+        await settle();
+
+        expect(where(shell)).toEqual({
+            route: "/versions/sdk/published", state: "ST_CHILD", showing: "published", cards: false
+        });
+        /*  The bare route's entry was replaced: Back goes to /home.  */
+        expect(session.entries).toEqual(["#/home", "#/versions/sdk/published"]);
+        expect(problems()).toEqual([]);
+    });
+
+    test("where the parent remembers the operator left the node wins", async () => {
+        const shell = new_shell({default_child: "published", remember_position: true});
+        await go("/versions/sdk/github");
+        await go("/versions/builds");
+
+        /*  The tab of `sdk` points where the operator left it.  */
+        const tree = tree_of(shell);
+        const tabs = tree.priv.navs.find((n) => gobj_read_attr(n, "layout") === "tabs");
+        const item = gobj_read_attr(tabs, "menu_items").find((it) => it.id === "sdk");
+        expect(item.route).toBe("/versions/sdk/github");
+        gobj_publish_event(tabs, "EV_NAV_CLICKED", {route: item.route, item_id: "sdk"});
+        await settle();
+        expect(where(shell).showing).toBe("github");
+
+        /*  And a bare route to the node, from outside it, goes there too.  */
+        await go("/versions/builds");
+        await go("/versions/sdk");
+        expect(where(shell)).toEqual({
+            route: "/versions/sdk/github", state: "ST_CHILD", showing: "github", cards: false
+        });
+        expect(session.entries[session.index]).toBe("#/versions/sdk/github");
+        expect(session.entries).not.toContain("#/versions/sdk");
+        expect(problems()).toEqual([]);
+    });
+
+    test("without remember_position, a route from outside opens the declared child", async () => {
+        const shell = new_shell({default_child: "published"});
+        await go("/versions/sdk/github");
+        await go("/versions/builds");
+        await go("/versions/sdk");
+        expect(where(shell).showing).toBe("published");
+        expect(problems()).toEqual([]);
+    });
+
+    test("a route from inside the node goes up to its index", async () => {
+        const shell = new_shell({default_child: "published", remember_position: true});
+        await go("/versions/sdk/github");
+
+        /*  What its backbar, or its crumb in the path, does.  */
+        await go("/versions/sdk");
+        expect(where(shell)).toEqual({
+            route: "/versions/sdk", state: "ST_SELF", showing: "", cards: true
+        });
+        expect(session.entries[session.index]).toBe("#/versions/sdk");
+        expect(problems()).toEqual([]);
+    });
+
+    test("without default_child nothing changes: the index of cards", async () => {
+        const shell = new_shell({remember_position: true});
+        await go("/versions/sdk");
+        expect(where(shell)).toEqual({
+            route: "/versions/sdk", state: "ST_SELF", showing: "", cards: true
+        });
+        const sdk = child_of(tree_of(shell), "sdk");
+        expect(gobj_read_attr(sdk.priv.navs[0], "layout")).toBe("cards");
+        expect(session.entries[session.index]).toBe("#/versions/sdk");
+        expect(problems()).toEqual([]);
+    });
+
+    test("a chain of default children goes down, never back up", async () => {
+        const shell = new_shell({default_child: "published", root_default_child: "sdk"});
+        await settle();
+        await go("/versions");
+        expect(where(shell).route).toBe("/versions/sdk/published");
+        expect(gobj_current_state(tree_of(shell))).toBe("ST_CHILD");
+        expect(session.entries).toEqual(["#/home", "#/versions/sdk/published"]);
+        expect(problems()).toEqual([]);
+    });
+
+    test("a default_child that names no child of a child spec refuses the spec", async () => {
+        const shell = new_shell({default_child: "ghost"});
+        await go("/versions");
+        expect(child_of(tree_of(shell), "sdk")).toBe(null);
+        expect(problems().some((m) =>
+            /'\/versions\/sdk': 'default_child' 'ghost' names no child/.test(m))).toBe(true);
+    });
+
+    test("a default_child that names no child of the root is refused, and the root shows its index", async () => {
+        const shell = new_shell({root_default_child: "ghost"});
+        await go("/versions");
+        const tree = tree_of(shell);
+        expect(problems().some((m) =>
+            /'\/versions': default_child 'ghost' names no child of it/.test(m))).toBe(true);
+        expect(gobj_read_attr(tree, "default_child")).toBe("");
+        expect(gobj_current_state(tree)).toBe("ST_SELF");
+        expect(gobj_read_attr(shell, "current_route")).toBe("/versions");
+    });
+});
+
+describe("C_YUI_NODE remember_position in a child spec", () => {
+
+    test("reaches the node it creates", async () => {
+        /*  Up to 7.32.17 the check of the spec dropped it.  */
+        const shell = new_shell({});
+        await go("/versions");
+        const tree = tree_of(shell);
+        const kw = versions_kw({});
+        kw.node_id = "versions2";
+        kw.base_route = "/versions2";
+        kw.children[1].remember_position = true;
+        const other = gobj_create(`dc_tree_${++seq}`, "C_YUI_NODE", kw, shell);
+        alive.unshift(other);
+        expect(gobj_read_bool_attr(child_of(other, "sdk"), "remember_position")).toBe(true);
+        expect(gobj_read_bool_attr(child_of(other, "builds"), "remember_position")).toBe(false);
+        expect(gobj_read_bool_attr(tree, "remember_position")).toBe(false);
+    });
+});

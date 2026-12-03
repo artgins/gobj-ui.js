@@ -108,6 +108,11 @@ keeps projecting, at any depth, down to a `link` and its data space.
 The shell knows exactly one route, `/`. Everything else —
 `#/energy/north/m2/kv/voltage_l1` — is subpath. Driven by `_qa_root.mjs`.
 
+Water has no page of its own, so it declares `"default_child": "tank1"`. A
+click on Water in the rail opens `#/water/tank1`, and the url is replaced:
+Back goes to the place before Water. A route to `#/water` from inside it
+shows its cards. Energy declares no default child and shows its cards.
+
 Keep both: while the model settles, the two navigation models must be
 comparable in the same browser.
 

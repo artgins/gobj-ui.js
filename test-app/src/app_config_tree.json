@@ -183,6 +183,8 @@
                     "id": "water",
                     "label": "Water",
                     "icon": "yi-droplet",
+                    "_comment": "No page of its own: a route that enters Water opens Tank 1 (default_child), and replaces the url, so Back does not return to the cards. A route from inside it (its backbar, its crumb) still shows the cards.",
+                    "default_child": "tank1",
                     "projection": {
                         "index": {
                             "layout": "cards"

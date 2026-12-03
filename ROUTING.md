@@ -46,7 +46,7 @@ common routing bug (it silently breaks Back).
 | Situation | History op | Why |
 |---|---|---|
 | The user **moves to a new place** (opens a tab, a topic, a card, toggles a landing view) | **push** | Adds an entry so Back returns to where they were. |
-| A **redirect / normalize / restore** (unknown route → default, submenu parent → its default child, F5 re-landing on the last tab, "reflect a state we're already in") | **replace** | Must NOT add a bogus entry the user never chose. |
+| A **redirect / normalize / restore** (unknown route → default, submenu parent → its default child, a `C_YUI_NODE` with `default_child` → that child, F5 re-landing on the last tab, "reflect a state we're already in") | **replace** | Must NOT add a bogus entry the user never chose. |
 | **Reacting to a hashchange** the browser already made (an `<a href="#…">` click, a Back/Forward) | **touch nothing** | The entry already exists; just mount the view. |
 
 **Rule of thumb:** if a human deliberately chose to go there, it's a **push**.

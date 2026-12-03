@@ -16,6 +16,7 @@ import {
     is_nav_mode,
     nav_mode_renders,
     nav_mode_depth,
+    bare_route_opens,
 } from "./node_tree_model.js";
 
 
@@ -299,6 +300,83 @@ test("a link IS the node's content — declaring both is rejected", () => {
     expect(errors.some((e) => /both 'link' and 'content'/.test(e))).toBe(true);
 });
 
+
+/***************************************************************
+ *      default_child — the child a route to the node opens
+ ***************************************************************/
+describe("default_child", () => {
+    const SDK = {
+        id: "sdk",
+        default_child: "published",
+        children: [{id: "published"}, {id: "github"}, {id: "this-node"}]
+    };
+
+    test("it names one of the node's children", () => {
+        let errors = [];
+        let spec = normalize_spec(SDK, errors, "/versions/");
+        expect(errors).toEqual([]);
+        expect(spec.default_child).toBe("published");
+        /*  Not declared: "", the index, as before  */
+        expect(normalize_spec({id: "x"}, errors, "/").default_child).toBe("");
+        expect(errors).toEqual([]);
+    });
+
+    test("a name that opens no child is refused, loudly", () => {
+        let errors = [];
+        expect(normalize_spec(Object.assign({}, SDK, {default_child: "ghost"}),
+            errors, "/versions/")).toBe(null);
+        expect(errors[0]).toMatch(/'\/versions\/sdk': 'default_child' 'ghost' names no child/);
+
+        /*  Nor with no children at all, nor by a former id, nor as no string  */
+        errors = [];
+        expect(normalize_spec({id: "sdk", default_child: "published"}, errors, "/")).toBe(null);
+        expect(errors.length).toBe(1);
+        errors = [];
+        expect(normalize_spec({id: "sdk", default_child: "old",
+            children: [{id: "published", aliases: ["old"]}]}, errors, "/")).toBe(null);
+        expect(errors.length).toBe(1);
+        errors = [];
+        expect(normalize_spec({id: "sdk", default_child: ["published"],
+            children: [{id: "published"}]}, errors, "/")).toBe(null);
+        expect(errors.length).toBe(1);
+    });
+
+    test("deeper in a tree, the whole tree is refused", () => {
+        let errors = [];
+        expect(normalize_spec({id: "versions", children: [
+            Object.assign({}, SDK, {default_child: "ghost"})
+        ]}, errors, "/")).toBe(null);
+        expect(errors.some((e) => /'\/versions\/sdk': 'default_child'/.test(e))).toBe(true);
+    });
+
+    test("normalize_spec accepts its own output with it", () => {
+        let errors = [];
+        let once = normalize_spec({id: "versions", children: [SDK]}, errors, "/");
+        let twice = normalize_spec(once, errors, "/");
+        expect(errors).toEqual([]);
+        expect(twice).toEqual(once);
+    });
+
+    test("a route from outside opens the declared child", () => {
+        expect(bare_route_opens("published", true, "")).toBe("published");
+        expect(bare_route_opens("published", true, undefined)).toBe("published");
+    });
+
+    test("where the operator left the node wins over the declared child", () => {
+        expect(bare_route_opens("published", true, "github")).toBe("github");
+        expect(bare_route_opens("published", true, "/github/x/")).toBe("github/x");
+    });
+
+    test("a route from inside the node goes up to its index", () => {
+        expect(bare_route_opens("published", false, "")).toBe("");
+        expect(bare_route_opens("published", false, "github")).toBe("");
+    });
+
+    test("without default_child, the index, whatever is remembered", () => {
+        expect(bare_route_opens("", true, "")).toBe("");
+        expect(bare_route_opens("", true, "github")).toBe("");
+    });
+});
 
 /***************************************************************
  *      navigation modes

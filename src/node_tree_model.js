@@ -350,6 +350,8 @@ export function normalize_spec(spec, errors, where)
         /*  A declared attr of C_YUI_NODE: the node's items point at where
          *  the operator left each child.  */
         remember_position: !!spec.remember_position,
+        /*  "" = not declared: a bare route to the node shows its index.  */
+        default_child: "",
         children: []
     };
 
@@ -485,7 +487,55 @@ export function normalize_spec(spec, errors, where)
         }
     }
 
+    /*  The child a route that ends at this node opens, instead of the
+     *  index of its children.  It names one of them by its id (not by a
+     *  former id): a name that opens nothing would leave the node on an
+     *  index the app said it does not want, with no word about it. */
+    if(spec.default_child !== undefined && spec.default_child !== null &&
+            spec.default_child !== "") {
+        let d = spec.default_child;
+        let found = (typeof d === "string") &&
+            out.children.some((c) => c.id === d);
+        if(!found) {
+            errors.push(
+                `node '${at}${id}': 'default_child' '${d}' names no child of ` +
+                `it — it must be the id of one of its 'children'`
+            );
+            return null;
+        }
+        out.default_child = d;
+    }
+
     return out;
+}
+
+/************************************************************
+ *  What a route that ENDS at a node opens below it: the tail to
+ *  navigate to, or "" for the node's own index.
+ *
+ *      default_child — the node's declared child ("" = none).
+ *      entering      — the route comes from outside the node (it
+ *                      was not on the path).  A route from inside
+ *                      it (its own backbar, its crumb in the path)
+ *                      goes UP to the index on purpose: opening a
+ *                      child there would put the operator back where
+ *                      they were, and the control would look dead.
+ *      remembered    — where the operator left the node, by its
+ *                      parent's `remember_position` ("" = nothing).
+ *                      It wins over the declared child.
+ *
+ *  A node with no `default_child` always shows its index.
+ ************************************************************/
+export function bare_route_opens(default_child, entering, remembered)
+{
+    if(!default_child || !entering) {
+        return "";
+    }
+    let tail = String(remembered || "").replace(/^\/+/, "").replace(/\/+$/, "");
+    if(tail) {
+        return tail;
+    }
+    return default_child;
 }
 
 /************************************************************

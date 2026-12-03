@@ -563,6 +563,42 @@ seen*:
   of the spec dropped it again, so a child spec with it made a node without
   it. Only a root (its `kw`) had it.
 
+- **`default_child`: the child that a route to the node opens.** A node
+  with no content of its own shows the index of its children (cards) when
+  the route ends at it. With `default_child`, a route that enters the node
+  and ends there opens that child instead. A route enters the node when the
+  node was not on the path before it.
+
+  ```json
+  {"id": "sdk", "label": "sdk", "default_child": "published",
+   "projection": {"index": {"layout": "cards"}, "chrome": {"layout": "tabs"}},
+   "children": [
+       {"id": "published",    "content": {"gclass": "C_MY_PUBLISHED"}},
+       {"id": "github",       "content": {"gclass": "C_MY_GITHUB"}},
+       {"id": "this-node",    "content": {"gclass": "C_MY_THIS_NODE"}},
+       {"id": "source-nodes", "content": {"gclass": "C_MY_SOURCE_NODES"}}
+   ]}
+  ```
+
+  In a tree at `/versions`, a link to `#/versions/sdk` opens
+  `#/versions/sdk/published`. The node changes the url with a replace, so
+  Back does not go to an index that the operator never saw. Four rules apply:
+
+  - If the parent has `remember_position`, the position that it remembers
+    for the node wins. The operator goes back to the child that they left.
+  - A route from inside the node shows its index. Its backbar and its crumb
+    in the path go up one level, and they keep that meaning.
+  - The value is the id of one of the node's `children`. If it names no
+    child, the tree refuses the spec with an ERROR. A root takes the option
+    in its `kw`. There a bad value is refused with an ERROR, and the root
+    shows its index.
+  - The redirect goes down the tree only. A chain of default children ends
+    at a node without one.
+
+  The node posts `EV_OPEN_CHILD` to itself and navigates in that action, so
+  the `machine` trace shows the redirect. The option is off by default:
+  without it, the route shows the index, as before.
+
 - **A node hears every event of the navs it projects** (they are its pure
   children). Since `7.25.19` it declares all three, in every state -- a ZONE
   projection outlives the path, so a root that is off it still hears its
