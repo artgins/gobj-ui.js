@@ -93,3 +93,17 @@ test("the paginator's masks are properties, and their classes read them", () => 
         expect(CSS).toMatch(rule);
     }
 });
+
+/*  A group of yunos (a realm) is drawn with its own shape: several cubes,
+ *  never the single cube of a yuno nor the tree of the site map.  */
+test("a group of yunos has a mask of its own (yi-cubes)", () => {
+    let all = icons();
+    expect(all["yi-cubes"]).toEqual([512, 512]);
+    let mask_of = (name) => {
+        let m = new RegExp(`\\n\\.${name}::before \\{\\n\\s*-webkit-mask-image: (url\\("[^"]*"\\))`).exec(CSS);
+        return m? m[1] : null;
+    };
+    expect(mask_of("yi-cubes")).not.toBeNull();
+    expect(mask_of("yi-cubes")).not.toEqual(mask_of("yi-cube"));
+    expect(mask_of("yi-cubes")).not.toEqual(mask_of("yi-sitemap"));
+});
