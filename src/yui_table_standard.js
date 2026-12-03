@@ -42,12 +42,15 @@
  *
  *          The row count needs the key "rows" in the app (every app
  *          that shows a treedb table has it already), and "rows_one"
- *          for one row ("1 row", "1 fila").
+ *          for one row ("1 row", "1 fila"). A tree table counts its
+ *          top rows: the children of an open row are not counted.
  *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
 import i18next from "i18next";
+
+import {log_warning} from "@yuneta/gobj-js";
 
 import {yui_tabulator_name_filters} from "./yui_tabulator_i18n.js";
 import {yui_table_filter_clear} from "./yui_table_filter_clear.js";
@@ -66,6 +69,10 @@ const YUI_TABLE_FILTER_MIN_WIDTH = 150;
 /*  Formatters whose cell is a CONTROL, not data: nothing to filter.  */
 const CONTROL_FORMATTERS = ["rowSelection", "handle", "responsiveCollapse", "buttonCross"];
 
+/*  The word of the count of each table, and the number it goes with:
+ *  what the ONE language binding of a table changes (bind_count_word).  */
+const count_words = new WeakMap();
+
 
 /***************************************************************
  *  The word of the row count, in the app's language and plural.
@@ -76,26 +83,71 @@ function rows_word(count)
 }
 
 /***************************************************************
+ *  The word of the count changes language with the table's locale:
+ *  `yui_tabulator_relocalize()` installs a new language, and the
+ *  binding asks the word again.
+ *
+ *  ONE binding per table. Tabulator keeps every binding it is given
+ *  for the life of the table, and the counter runs on every page,
+ *  filter, sort and data change: up to 7.32.17 each count added one,
+ *  holding a span that was no longer on the page. The binding
+ *  changes the word of the last count, the one on the page.
+ *
+ *  A table with no localize module has no binding: its word stays
+ *  in the language it was drawn in.
+ ***************************************************************/
+function bind_count_word(table, $word, count)
+{
+    if(!table) {
+        return;
+    }
+    let bound = count_words.get(table);
+    if(bound) {
+        bound.$word = $word;
+        bound.count = count;
+        return;
+    }
+    let localize = table.modules ? table.modules.localize : null;
+    if(!localize || typeof localize.langBind !== "function") {
+        return;
+    }
+    bound = {$word: $word, count: count};
+    count_words.set(table, bound);
+    localize.langBind("pagination|counter|rows", () => {
+        bound.$word.textContent = rows_word(bound.count);
+    });
+}
+
+/***************************************************************
  *  The row count of the footer.
  *
  *  Called by Tabulator with `this` = its pagination module, on
- *  every page, filter and data change. `total_rows` is the ACTIVE
- *  count: the rows the filters leave, all pages together. With a
- *  filter on, the count says both: "12 / 27 rows".
+ *  every page, filter, sort and data change. It counts the rows the
+ *  filters leave, all pages together (`getDataCount("active")`). With
+ *  a filter on, it says both: the rows the filters leave of the rows
+ *  the table holds (`getDataCount()`), "12 / 27 rows".
+ *
+ *  Both numbers come from the table. Tabulator's `total_rows` counts
+ *  the rows on DISPLAY: in a tree table (`dataTree`) that is also the
+ *  children of each open row, while the table holds its top rows
+ *  only. Up to 7.32.17 the number came from `total_rows` and the word
+ *  from the table, and a node opened with its 12 children said
+ *  "13 fila". A tree table counts its top rows. `total_rows` is used
+ *  only when the table cannot be asked.
  *
  *  The number is data. The word is the app's plural of "rows"
  *  (`rows_one` for one, `rows` for the others; i18next falls back to
  *  `rows` when the form is missing), for the number it goes with: the
  *  total when there are two. Up to 7.32.4 it was one word for every
- *  number, "1 filas". `langBind` on the table's locale is only the
- *  trigger: `yui_tabulator_relocalize()` installs a new language and
- *  the word is asked again.
+ *  number, "1 filas".
  *
  *  Returns a DOM node, never a string: Tabulator puts a string in
  *  with `innerHTML`.
  ***************************************************************/
 function rows_counter(page_size, current_row, current_page, total_rows)
 {
+    let table = (this && this.table) ? this.table : null;
+
     let $count = document.createElement("span");
     $count.className = "YUI_TABLE_COUNT";
 
@@ -104,12 +156,16 @@ function rows_counter(page_size, current_row, current_page, total_rows)
      *  their tables said it that way, and this count replaces them.  */
     let shown = total_rows || 0;
     let all = shown;
-    try {
-        if(this && this.table && typeof this.table.getDataCount === "function") {
-            all = this.table.getDataCount();
+    if(table && typeof table.getDataCount === "function") {
+        try {
+            shown = table.getDataCount("active");
+            all = table.getDataCount();
+        } catch(e) {
+            log_warning(`yui_table_standard: the table cannot count its rows, ` +
+                        `the count is Tabulator's display count: ${e}`);
+            shown = total_rows || 0;
+            all = shown;
         }
-    } catch(e) {
-        all = shown;
     }
     let $number = document.createElement("span");
     $number.className = "YUI_TABLE_COUNT_NUMBER";
@@ -118,12 +174,7 @@ function rows_counter(page_size, current_row, current_page, total_rows)
     let $word = document.createElement("span");
     $word.className = "YUI_TABLE_COUNT_WORD";
     $word.textContent = rows_word(all);
-    let localize = this && this.table && this.table.modules ? this.table.modules.localize : null;
-    if(localize && typeof localize.langBind === "function") {
-        localize.langBind("pagination|counter|rows", () => {
-            $word.textContent = rows_word(all);
-        });
-    }
+    bind_count_word(table, $word, all);
 
     $count.appendChild($number);
     $count.appendChild(document.createTextNode(" "));

@@ -4539,6 +4539,13 @@ numbers: the rows that the filter leaves and the rows that the table holds
 is then not necessary. The table locale gives its word, so
 the word changes language with `yui_tabulator_relocalize()`.
 
+A tree table (`dataTree`) counts its top rows. The count does not include
+the children of an open row, so it stays the same when a row opens or
+closes. Up to 7.32.17 the number included the children of each open row
+and the word did not: a node open with its 12 children showed "13 fila".
+Each table keeps one language binding for its count. Up to 7.32.17 each
+draw of the count added one more binding, one per key typed in a filter.
+
 `yui_table_filters(columns)` gives a copy of the columns, each with its
 header filter:
 

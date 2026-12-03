@@ -14,6 +14,7 @@ import {install_dom_double} from "../test/dom_double.js";
 install_dom_double();
 
 import i18next from "i18next";
+import {set_log_callback} from "@yuneta/gobj-js";
 
 await i18next.init({lng: "es", resources: {
     es: {translation: {rows: "filas", rows_one: "fila"}},
@@ -108,9 +109,64 @@ describe("the row count", () => {
     test("with a filter on, the rows it leaves of the rows the table holds", () => {
         let counter = yui_table_paging().paginationCounter;
         let page = page_module();
-        page.table.getDataCount = () => 27;
+        let active = 12;
+        page.table.getDataCount = (type) => (type === "active") ? active : 27;
         expect(counter.call(page, 25, 1, 1, 12, 1).textContent).toBe("12 / 27 filas");
+        active = 27;
         expect(counter.call(page, 25, 1, 1, 27, 2).textContent).toBe("27 filas");
+    });
+
+    test("both numbers come from the table, never Tabulator's display count", () => {
+        /*  A tree table: Tabulator hands the counter 13 rows on display
+         *  (a node and its 12 children); the table holds one top row.  */
+        let counter = yui_table_paging().paginationCounter;
+        let page = page_module();
+        page.table.getDataCount = () => 1;
+        expect(counter.call(page, 25, 1, 1, 13, 1).textContent).toBe("1 fila");
+    });
+
+    test("a table that cannot be counted is said in the log, and counted by Tabulator", () => {
+        let logged = [];
+        set_log_callback((level, msg) => {
+            logged.push({level: String(level), msg: String(msg)});
+        });
+        try {
+            let counter = yui_table_paging().paginationCounter;
+            let page = page_module();
+            page.table.getDataCount = () => {
+                throw new Error("gone");
+            };
+            expect(counter.call(page, 25, 1, 1, 3, 1).textContent).toBe("3 filas");
+            expect(logged.filter((l) => l.level === "warning" && l.msg.includes("count")).length)
+                .toBe(1);
+        } finally {
+            set_log_callback(null);
+        }
+    });
+
+    test("one language binding per table, however many counts", async () => {
+        let counter = yui_table_paging().paginationCounter;
+        let page = page_module();
+        page.table.getDataCount = () => 5;
+        for(let i = 0; i < 10; i++) {
+            counter.call(page, 25, 1, 1, 5, 1);
+        }
+        expect(page.bindings.length).toBe(1);
+
+        /*  ... and the one binding changes the word of the LAST count,
+         *  the one on the page.  */
+        page.table.getDataCount = () => 1;
+        let $last = counter.call(page, 25, 1, 1, 1, 1);
+        await i18next.changeLanguage("en");
+        page.bindings[0].cb("ignored");
+        expect($last.textContent).toBe("1 row");
+        await i18next.changeLanguage("es");
+
+        /*  Another table has its own.  */
+        let other = page_module();
+        counter.call(other, 25, 1, 1, 2, 1);
+        expect(other.bindings.length).toBe(1);
+        expect(page.bindings.length).toBe(1);
     });
 
     test("without a localize module it still counts", () => {
