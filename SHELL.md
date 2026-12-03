@@ -1091,13 +1091,23 @@ register_c_yui_shell();
 register_c_yui_nav();
 /*  also: register_c_<your_view>() for every gclass referenced in target.gclass */
 
-gobj_create_default_service(
+let shell = gobj_create_pure_child(
     "shell",
     "C_YUI_SHELL",
     { config: app_config, use_hash: true },
-    yuno
+    yuno    // the apps make it a child of their default service
 );
+gobj_start(yuno);
+gobj_play(yuno);
+gobj_start_tree(shell);
 ```
+
+Create the shell as a pure child, as every app does, never as a service.
+The frame of a peer can name a service in its `dst_service`, and the shell
+has public events. The play of the yuno starts only its default service, so
+start the shell yourself (`gobj_start_tree()`). The shell publishes to no
+gobj that does not subscribe: subscribe to the events that you act on, one
+by one (`gobj_subscribe_event(shell, "EV_TOGGLE_LANGUAGE", {}, app)`).
 
 Every view GClass must expose a `$container` attribute holding a root
 `HTMLElement`; the shell takes care of appending it to the stage and
