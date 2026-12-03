@@ -270,10 +270,19 @@ function yui_table_filters(columns)
  *  `text_of(data)` answers the text that the row shows in the
  *  column. The row passes when it holds the term, in any case. A
  *  plain text filter compares the VALUE, so "enabled" finds nothing
- *  in a column of `false`.
+ *  in a column of `false`. The cell and the filter take their text
+ *  from the same function, so the filter finds what the cell shows:
+ *
+ *      const time_text = (d) =>
+ *          fmt_date_time(new Date(epoch_to_ms(d.time)), i18next.language);
  *
  *      {title: t("created"), field: "time",
- *       headerFilterFunc: yui_text_filter((d) => fmt_date_time(d.time))}
+ *       formatter: (cell) => time_text(cell.getData()),
+ *       headerFilterFunc: yui_text_filter(time_text)}
+ *
+ *  fmt_date_time() formats a Date only, "" for anything else: handed
+ *  the epoch, every row gives "" and a typed term hides them all.
+ *  The README's example is run by yui_table_standard.test.js.
  *
  *  NOT for a column of STATES whose words hold one another: in
  *  Spanish "Habilitado" is inside "Deshabilitado", in English

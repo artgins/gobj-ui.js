@@ -9,6 +9,7 @@
  *          All Rights Reserved.
  ***********************************************************************/
 import {describe, test, expect} from "vitest";
+import {readFileSync} from "node:fs";
 import {install_dom_double} from "../test/dom_double.js";
 
 install_dom_double();
@@ -314,5 +315,57 @@ describe("the wiring", () => {
 
     test("a table that is not there is ignored", () => {
         expect(() => yui_table_wire(null, (k) => k)).not.toThrow();
+    });
+});
+
+/***************************************************************
+ *  The example of yui_text_filter() in the README, run as it is
+ *  written: its imports are taken from the modules it names, and
+ *  `t` and `i18next` are the app's. Its first form handed an epoch
+ *  to fmt_date_time(), which formats only a Date: every row gave "",
+ *  and a typed term hid them all.
+ ***************************************************************/
+async function run_readme_text_filter_example()
+{
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    const blocks = [...readme.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1]);
+    const block = blocks.find((b) => b.includes("yui_text_filter("));
+    expect(block).toBeTruthy();
+
+    const scope = {t: (key) => key, i18next: i18next};
+    const imports = [];
+    const body = block.replace(
+        /^import\s*\{([^}]*)\}\s*from\s*"@yuneta\/gobj-ui\/src\/([^"]+)";[ \t]*$/gm,
+        (line, names, file) => {
+            imports.push({names: names, file: file});
+            return "";
+        }
+    );
+    for(const imp of imports) {
+        const mod = await import(`./${imp.file}`);
+        for(const name of imp.names.split(",").map((n) => n.trim()).filter(Boolean)) {
+            expect(typeof mod[name], `${name} of ${imp.file}`).toBe("function");
+            scope[name] = mod[name];
+        }
+    }
+    const run = new Function(...Object.keys(scope), `${body}\nreturn columns;`);
+    return run(...Object.values(scope));
+}
+
+describe("the README example of yui_text_filter", () => {
+    test("filters a time column by the date that its cell shows", async () => {
+        const [column] = await run_readme_text_filter_example();
+        expect(column.headerFilter).toBe("input");
+
+        const row = {time: Date.UTC(2026, 9, 14, 13, 5, 9) / 1000};
+        const cell = {getData: () => row, getValue: () => row.time};
+        const shown = column.formatter(cell);
+        const {fmt_date_time} = await import("./yui_date_text.js");
+        expect(shown).toBe(fmt_date_time(new Date(row.time * 1000), i18next.language));
+
+        /*  The reader types a part of the date on screen: the row stays.  */
+        expect(column.headerFilterFunc("2026", row.time, row)).toBe(true);
+        expect(column.headerFilterFunc(shown.toUpperCase(), row.time, row)).toBe(true);
+        expect(column.headerFilterFunc("1999", row.time, row)).toBe(false);
     });
 });

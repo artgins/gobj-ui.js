@@ -4615,12 +4615,28 @@ header filter:
 A column whose cell shows something else than its value (a boolean drawn as
 "enabled", a time drawn as a date, a list drawn as names) filters with
 `yui_text_filter(text_of)`. `text_of(data)` gives the text that the row
-shows, and the row passes when that text holds the term:
+shows, and the row passes when that text holds the term. Give the cell and
+the filter the same function, so that the filter finds what the cell shows:
 
 ```js
-{title: t("created"), field: "time",
- headerFilterFunc: yui_text_filter((d) => fmt_date_time(d.time))}
+import {fmt_date_time} from "@yuneta/gobj-ui/src/yui_date_text.js";
+import {epoch_to_ms} from "@yuneta/gobj-ui/src/yui_time.js";
+import {yui_text_filter, yui_table_filters} from "@yuneta/gobj-ui/src/yui_table_standard.js";
+
+/*  `time` is an epoch in seconds. fmt_date_time() formats a Date only.  */
+const time_text = (d) => fmt_date_time(new Date(epoch_to_ms(d.time)), i18next.language);
+
+const columns = yui_table_filters([
+    {title: t("created"), field: "time",
+     formatter: (cell) => time_text(cell.getData()),
+     headerFilterFunc: yui_text_filter(time_text)}
+]);
 ```
+
+`fmt_date_time()` gives `""` for a value that is not a `Date`. If `text_of`
+hands it the epoch, every row gives `""`, and the filter hides every row
+when the operator types a term. `yui_table_standard.test.js` runs this
+example as it is written here.
 
 Do not use it for a column of states when the word of one state holds the
 word of another. In Spanish "Habilitado" is inside "Deshabilitado". In English
