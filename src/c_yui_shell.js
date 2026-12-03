@@ -5184,8 +5184,8 @@ function yui_shell_language_changed(shell_gobj)
  *  language. Every C_YUI_NODE root that has no `nav_mode` of its
  *  own reads it, and follows a change: yui_shell_set_nav_mode()
  *  publishes EV_NAV_MODE_CHANGED. Up to gobj-ui 7.32.10 each app
- *  kept its own (gui_agent one for the app, yunovatios one per
- *  tree) and handed it to its trees.
+ *  kept its own (one for the app, or one per tree) and handed
+ *  it to its trees.
  ************************************************************/
 const NAV_MODE_KEY = "yui_nav_mode";
 

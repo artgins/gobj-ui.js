@@ -38,7 +38,7 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   360px every form is the full screen. An app rule that widened
   `.yui-dialog-wide .yui-dialog-content` still works, because its selector is more
   specific. `dialog_max_width.wiring.test.js` holds the option and the CSS. Asked
-  by the session of the yunetadeploy SPA, for its deploy and SDK histories.
+  for the deploy and SDK histories of the SPA of a deploy center.
 
 ## 7.32.16 (2026-12-02)
 
@@ -88,9 +88,9 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   focus stays on the action, as before.
 - An app has nothing to do, unless a test or a QA script picks an answer by its
   position. Pick it by `data-modal-button-value`. The QA scripts of the applications and
-  the tests of the yunetadeploy SPA already do. `shell_confirm_order.wiring.test.js`
-  holds the order, the answer of each way to close, and the focus. Reported by the
-  session of the yunetadeploy SPA.
+  the tests of the SPA of a deploy center already do. `shell_confirm_order.wiring.test.js`
+  holds the order, the answer of each way to close, and the focus. Reported from
+  the SPA of a deploy center.
 - Dependencies. The floors of `@antv/g` (^6.3.4), `@antv/g-canvas` (^2.2.3) and
   `@antv/g-plugin-dragndrop` (^2.1.4) bring `@antv/g-lite` 2.7.3 to the apps: the
   Canvas renderer restores the stroke width of a path after it draws text, and it
@@ -108,8 +108,8 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   ("Run the SDK step on this node?"). The rule is gone, and the translation decides the
   case. The text of the title did not change, so a test that reads it sees no difference.
   An app with a title key that has no translation now shows the key as it is written.
-  `confirm_title_case.test.js` holds the rule. Reported by the session of the
-  yunetadeploy SPA.
+  `confirm_title_case.test.js` holds the rule. Reported from the SPA of a
+  deploy center.
 
 ## 7.32.12 (2026-11-26)
 
@@ -117,8 +117,8 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   With the page open, a theme changed on the toolbar left the Theme row marking the old
   one until the page was drawn again: the page followed `EV_LANGUAGE_CHANGED` only, and
   the shell has no event for the theme. It now watches `data-theme` with
-  `yui_watch_theme()` and draws itself again on `EV_THEME`. Reported by the session that
-  moved the yunetadeploy SPA to the page.
+  `yui_watch_theme()` and draws itself again on `EV_THEME`. Reported when the
+  SPA of a deploy center moved to the page.
 
 ## 7.32.11 (2026-11-26)
 
@@ -224,9 +224,9 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   "12 / 27 filas". The standard table (`yui_table_paging()`) and the treedb
   topic table ask i18next for `"rows"` with the count. An app that defines
   `"rows_one"` gets the singular. One that does not gets `"rows"` for every
-  number, as before. Up to 7.32.4 one row read "1 filas". Reported by the
-  session that moved the yunetadeploy GUI to the table rule: its own counter
-  had a plural.
+  number, as before. Up to 7.32.4 one row read "1 filas". Reported when the
+  GUI of a deploy center moved to the table rule: its own counter had a
+  plural.
 
 ## 7.32.4 (2026-11-25)
 
