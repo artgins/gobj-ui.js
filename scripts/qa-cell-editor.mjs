@@ -160,6 +160,25 @@ async function rebuild_in_page(page, sel, how)
     }, [sel, how]);
 }
 
+/*
+ *  The browser's own user agent, with the mark "Playwright" at the end.
+ *  The daily report of a node (webstats) counts a user agent with that
+ *  mark as a program, not as a visitor: a headless Firefox sends the user
+ *  agent of a Firefox. Every QA driver of the SDK marks its browser, also
+ *  one that only opens a local server, as this one.
+ */
+async function marked_user_agent(browser)
+{
+    const probe = await browser.newContext();
+    try {
+        const probe_page = await probe.newPage();
+        const ua = await probe_page.evaluate(() => navigator.userAgent);
+        return `${ua} Playwright`;
+    } finally {
+        await probe.close();
+    }
+}
+
 function is_open(st)
 {
     return st.editing && st.has_box && st.focused;
@@ -168,9 +187,11 @@ function is_open(st)
 async function run_browser(name, bt)
 {
     const browser = await bt.launch();
+    const user_agent = await marked_user_agent(browser);
     let failures = 0;
     for(const field of ["when", "note"]) {
-        const ctx = await browser.newContext({locale: "es-ES", timezoneId: "Europe/Madrid"});
+        const ctx = await browser.newContext({locale: "es-ES", timezoneId: "Europe/Madrid",
+                                              userAgent: user_agent});
         const page = await ctx.newPage();
         const problems = [];
         page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
@@ -242,7 +263,8 @@ async function run_browser(name, bt)
  */
 async function run_treedb(name, browser, how)
 {
-    const ctx = await browser.newContext({locale: "es-ES", timezoneId: "Europe/Madrid"});
+    const ctx = await browser.newContext({locale: "es-ES", timezoneId: "Europe/Madrid",
+                                          userAgent: await marked_user_agent(browser)});
     const page = await ctx.newPage();
     const problems = [];
     page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));

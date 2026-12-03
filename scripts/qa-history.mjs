@@ -561,6 +561,25 @@ async function case_n(page)
 }
 
 /*
+ *  The browser's own user agent, with the mark "Playwright" at the end.
+ *  The daily report of a node (webstats) counts a user agent with that
+ *  mark as a program, not as a visitor: a headless Firefox sends the user
+ *  agent of a Firefox. Every QA driver of the SDK marks its browser, also
+ *  one that only opens a local server, as this one.
+ */
+async function marked_user_agent(browser)
+{
+    const probe = await browser.newContext();
+    try {
+        const probe_page = await probe.newPage();
+        const ua = await probe_page.evaluate(() => navigator.userAgent);
+        return `${ua} Playwright`;
+    } finally {
+        await probe.close();
+    }
+}
+
+/*
  *  Main
  */
 const browsers = [["chromium", chromium], ["firefox", firefox]]
@@ -574,6 +593,7 @@ try {
     for(const [name, engine] of browsers) {
         const browser = await engine.launch({headless: !headed});
         try {
+            const user_agent = await marked_user_agent(browser);
             for(const [label, fn] of [["a: Back", case_a], ["b: x", case_b],
                                       ["c: close and go", case_c],
                                       ["d: link back", case_d],
@@ -588,7 +608,8 @@ try {
                                       ["m: replaced by another page and back", case_m],
                                       ["n: log out, move, and in later", case_n]]
                                       .filter(([label]) => !only_case || label.startsWith(`${only_case}:`))) {
-                const context = await browser.newContext({viewport: {width: 1250, height: 850}});
+                const context = await browser.newContext({viewport: {width: 1250, height: 850},
+                                                          userAgent: user_agent});
                 const page = await context.newPage();
                 page.on("pageerror", (e) => {
                     errors.push(`${name} ${label}: ${e.message || e}`);
