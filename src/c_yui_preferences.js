@@ -3,9 +3,17 @@
  *          C_YUI_PREFERENCES GClass.
  *
  *          The Preferences page of an app, whole: a view the shell
- *          mounts at /preferences (a route target of the app config).
+ *          mounts at /preferences, a route of the app config with no
+ *          menu entry (the account menu navigates to it). The route
+ *          holds its target as it is, with no "target" around it:
  *
- *              "/preferences": {"target": {"gclass": "C_YUI_PREFERENCES"}}
+ *              "shell": {
+ *                  "routes": {
+ *                      "/preferences": {"stage": "main",
+ *                                       "gclass": "C_YUI_PREFERENCES",
+ *                                       "lifecycle": "lazy_destroy"}
+ *                  }
+ *              }
  *
  *          It draws the three rows every app shows -- theme, language,
  *          navigation (yui_preferences.js) -- and then the boxes the
