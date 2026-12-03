@@ -7,6 +7,21 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+- **C_YUI_NODE: `default_child`** (opt-in). A node spec, or the `kw` of a root, can name one
+  of the children of the node: `"default_child": "published"`. A route that enters the node
+  and ends there opens that child, and the url is replaced, so Back does not return to the
+  index. The position that the parent remembers for the node (`remember_position`) wins. A
+  route from inside the node (its backbar, its crumb) still shows the index. A name that is
+  not a child is refused with an ERROR. Without the option nothing changes.
+  `node_default_child.wiring.test.js` holds it. README and ROUTING.md §2.
+- **C_YUI_NODE: `remember_position` declared in a child spec reaches the node.** Up to
+  7.32.17 the check of the spec dropped it, so only a root could turn it on, although the
+  README has said since 7.23.140 that a child spec takes it. An app that declares it on a
+  child spec now gets what it declared: the tab points at the position that the operator
+  left.
+- The README and the header comment of `yui_text_filter()` no longer use it as the example
+  for a column of states. A state whose word holds another one ("Habilitado" /
+  "Deshabilitado") needs a match from the start of each word, or a list. Docs only.
 - **The row count of the standard table counts the rows that the table holds**
   (`yui_table_paging()`). A tree table (`dataTree`) counts its top rows, so the count
   stays the same when a row opens or closes. Up to 7.32.17 the number counted the rows
