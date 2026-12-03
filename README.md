@@ -559,7 +559,9 @@ seen*:
   true` next to its `id`): the attr existed, but the spec never passed it on,
   so a node declared in a config could not turn it on. An application turns
   it on for its treedb nodes, so the graph tab returns to `<graph>/<topic>` with its
-  focus and the data tab to the topic that was open.
+  focus and the data tab to the topic that was open. Up to 7.32.17 the check
+  of the spec dropped it again, so a child spec with it made a node without
+  it. Only a root (its `kw`) had it.
 
 - **A node hears every event of the navs it projects** (they are its pure
   children). Since `7.25.19` it declares all three, in every state -- a ZONE

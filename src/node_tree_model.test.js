@@ -204,6 +204,20 @@ test("chrome_depth is validated as a non-negative integer", () => {
     expect(errors[0]).toMatch(/must be an integer >= 0/);
 });
 
+test("a child spec carries remember_position to the node it creates", () => {
+    /*  Up to 7.32.17 normalize_spec dropped it: the node read the
+     *  normalized spec, so a child declared with it never had it.  */
+    let errors = [];
+    let spec = normalize_spec({
+        id: "admin",
+        children: [{id: "treedb", remember_position: true, children: [{id: "data"}]}]
+    }, errors, "/");
+    expect(errors).toEqual([]);
+    expect(spec.remember_position).toBe(false);
+    expect(spec.children[0].remember_position).toBe(true);
+    expect(spec.children[0].children[0].remember_position).toBe(false);
+});
+
 test("normalize_spec accepts its own output (every level re-normalizes)", () => {
     let errors = [];
     let once = normalize_spec({

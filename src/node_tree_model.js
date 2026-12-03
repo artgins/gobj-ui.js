@@ -347,6 +347,9 @@ export function normalize_spec(spec, errors, where)
         projection: null,
         content: null,
         link: null,
+        /*  A declared attr of C_YUI_NODE: the node's items point at where
+         *  the operator left each child.  */
+        remember_position: !!spec.remember_position,
         children: []
     };
 
