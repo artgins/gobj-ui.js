@@ -107,3 +107,14 @@ test("a group of yunos has a mask of its own (yi-cubes)", () => {
     expect(mask_of("yi-cubes")).not.toEqual(mask_of("yi-cube"));
     expect(mask_of("yi-cubes")).not.toEqual(mask_of("yi-sitemap"));
 });
+
+/*  Build is a hammer, a source node a laptop with code: neither the cube of
+ *  a yuno nor the project diagram of the graph's elbow edges.  */
+test("build and a source node have masks of their own (yi-hammer, yi-laptop-code)", () => {
+    let all = icons();
+    let w = widths();
+    expect(all["yi-hammer"]).toEqual([640, 512]);
+    expect(all["yi-laptop-code"]).toEqual([640, 512]);
+    expect(w["yi-hammer"]).toBe(1.25);
+    expect(w["yi-laptop-code"]).toBe(1.25);
+});

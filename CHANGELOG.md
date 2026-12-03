@@ -7,10 +7,16 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
-- **A new icon, `yi-cubes`**: several cubes, for a group of yunos such as a realm. The
-  yuno is `yi-cube`, so the group speaks the same visual language, and `yi-sitemap` stays
-  with the site map that it draws. FontAwesome Free 7.3.1, square. Asked by the SPA of a
-  deploy center, whose Realms shared `yi-sitemap` with its site map.
+- **Three new icons** (FontAwesome Free 7.3.1), asked by the SPA of a deploy center, whose
+  controls shared a shape with another meaning:
+    - `yi-cubes`, several cubes: a group of yunos such as a realm. The yuno is `yi-cube`,
+      so the group speaks the same visual language, and `yi-sitemap` stays with the site
+      map that it draws.
+    - `yi-hammer`: build (a project, a package, the SDK). The cube is the yuno.
+    - `yi-laptop-code`: a source node, a machine that holds the source code and builds
+      it. `yi-diagram-project` is the elbow edges of the treedb graph.
+
+  The last two are 1.25em wide (a viewBox of 640).
 - **C_YUI_NODE: `default_child`** (opt-in). A node spec, or the `kw` of a root, can name one
   of the children of the node: `"default_child": "published"`. A route that enters the node
   and ends there opens that child, and the url is replaced, so Back does not return to the
