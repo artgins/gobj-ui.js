@@ -19,11 +19,22 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   The last two are 1.25em wide (a viewBox of 640).
 - **C_YUI_NODE: `default_child`** (opt-in). A node spec, or the `kw` of a root, can name one
   of the children of the node: `"default_child": "published"`. A route that enters the node
-  and ends there opens that child, and the url is replaced, so Back does not return to the
-  index. The position that the parent remembers for the node (`remember_position`) wins. A
-  route from inside the node (its backbar, its crumb) still shows the index. A name that is
-  not a child is refused with an ERROR. Without the option nothing changes.
-  `node_default_child.wiring.test.js` holds it. README and ROUTING.md §2.
+  and ends there opens that child, and the url is replaced, so Back does not return to an
+  index that the operator never saw. The position that the parent remembers for the node
+  (`remember_position`) wins, at any depth (`repos/x`). A route from inside the node (its
+  backbar, its crumb) still shows the index. So do Back, Forward and a reload (F5) onto it:
+  they land on an entry of the browser history, which holds a place that the operator saw,
+  and they change no entry. A name that is not a child is refused with an ERROR. Without the
+  option nothing changes. `node_default_child.wiring.test.js` holds it. README, ROUTING.md
+  §2 and §5, SHELL.md.
+- **C_YUI_SHELL: `EV_ROUTE_CHANGED` says `from_history`.** It is `true` when the route is an
+  entry of the session history that the reader came back to: a Back or a Forward (the
+  Navigation API's `currententrychange` of type `traverse`), or the first route of a page
+  that was reloaded (F5) on that entry. A link, `yui_shell_navigate()` and a redirect give
+  `false`. Without the Navigation API a Back gives `false`, as before. A view that redirects
+  the route that enters it reads it, so Back, Forward and F5 show the place that the reader
+  saw (ROUTING.md §2). An app test that compares the whole kw of the event sees one more
+  key.
 - **C_YUI_NODE: `remember_position` declared in a child spec reaches the node.** Up to
   7.32.17 the check of the spec dropped it, so only a root could turn it on, although the
   README has said since 7.23.140 that a child spec takes it. An app that declares it on a
@@ -31,7 +42,10 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   left.
 - The README and the header comment of `yui_text_filter()` no longer use it as the example
   for a column of states. A state whose word holds another one ("Habilitado" /
-  "Deshabilitado") needs a match from the start of each word, or a list. Docs only.
+  "Deshabilitado") needs a match from the start of each word, or a list. The example is now
+  a time column: the cell and the filter take their text from one function, which makes a
+  `Date` of the epoch for `fmt_date_time()`. `yui_table_standard.test.js` runs the example as
+  the README writes it. Docs and a test only.
 - **The row count of the standard table counts the rows that the table holds**
   (`yui_table_paging()`). A tree table (`dataTree`) counts its top rows, so the count
   stays the same when a row opens or closes. Up to 7.32.17 the number counted the rows
