@@ -7,6 +7,28 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+- **The row count of the standard table counts the rows that the table holds**
+  (`yui_table_paging()`). A tree table (`dataTree`) counts its top rows, so the count
+  stays the same when a row opens or closes. Up to 7.32.17 the number counted the rows
+  on display, with the children of each open row, and the word went with the top rows:
+  a node open with its 12 children said "13 fila". This came in 7.32.1 (the standard
+  table) and 7.32.4 (the "12 / 27" count). `table_count.wiring.test.js` holds it on a
+  real Tabulator.
+- **The row count keeps one language binding per table.** Up to 7.32.17 each draw of
+  the count (a page, a sort, a key typed in a filter, a data change) added one more
+  binding for the life of the table, and each one held a span that was no longer on the
+  page. This came in 7.32.1.
+- **The scroll arrows of `yui_toolbar()` move the row at once** (`behavior:
+  'instant'`). Up to 7.32.17 they slid it with a smooth scroll, against the rule of no
+  animations. `yui_toolbar_scroll.test.js` holds it.
+- **`validate-locales`: a marker of several lists can take more than one line.** Up to
+  7.32.17 a marker such as `/* i18n: A_I18N_KEYS,` and `B_I18N_KEYS */` on the next
+  line made the script stop on a TypeError, and the build of the app stopped with it.
+- The header comment of `c_yui_preferences.js` shows the form of the route that the
+  shell takes. Up to 7.32.17 it showed `{"target": {...}}`, which mounts nothing.
+- The QA scripts of `test-app` add `Playwright` to the user agent of their browser, so
+  that webstats does not count a test run as a visitor. They open a local server only.
+
 - **A mark of work in progress always moves** (the user, 2026-12-02): a spinner
   (`.loader`), a button with `is-loading` and a `progress` with no value, also under
   `prefers-reduced-motion: reduce`. A still mark says nothing. The schema editor stopped
