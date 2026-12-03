@@ -7,6 +7,10 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+- SHELL.md: the example of an integration in an app creates the shell as a pure child and
+  starts it with `gobj_start_tree()`, never as a service. Up to 7.32.17 it showed the default
+  service `shell`, and the shell has public events: in an app that talks to a backend, a frame
+  of a peer with `dst_service: "shell"` reached them. Docs only.
 - **The treedb views take what the backend says from their own transport only.**
   `C_YUI_TREEDB_TOPICS`, `C_YUI_TREEDB_GRAPH` and `C_YUI_SCHEMA_EDITOR` take
   `EV_MT_COMMAND_ANSWER` and the `EV_TREEDB_NODE_*` events only when their `src` is the
