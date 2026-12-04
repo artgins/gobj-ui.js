@@ -127,6 +127,7 @@ import {cell_text, hook_cell_spec} from "./table_cell_text.js";
 
 import { TabulatorFull as Tabulator } from "tabulator-tables";
 import {text_node, text_list_item_formatter} from "./yui_text.js";
+import {yui_csv_downloader} from "./yui_csv.js";
 import {time_value_to_text} from "./form_time_value.js";
 
 /***************************************************************
@@ -5349,7 +5350,9 @@ function ac_export_table(gobj, event, kw, src)
     name = name.replace(/[^\w.\-]+/g, "_");
 
     try {
-        tabulator.download("csv", name);
+        /*  Not Tabulator's own "csv": a value that starts like a formula
+         *  must reach a spreadsheet as text (yui_csv.js).  */
+        tabulator.download(yui_csv_downloader, name);
     } catch(e) {
         log_error(`${gobj_short_name(gobj)}: CSV export failed: ${e}`);
         return -1;

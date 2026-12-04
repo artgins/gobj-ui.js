@@ -41,7 +41,37 @@ function connect_src(html)
     return m? m[1].split(/\s+/).filter(Boolean) : null;
 }
 
+function directives(html)
+{
+    let m = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]*)"/);
+    return m? m[1].split(";").map((d) => d.trim().replace(/\s+/g, " ")).filter(Boolean) : [];
+}
+
 describe("vite-plugin-yuneta-html", () => {
+    test("the directives that have no fallback are in the policy, with or without a config", () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const pages = [
+            transform({title: "App", csp_connect_src: ["wss://host:7301"]}),
+            transform({title: "App"}),
+            transform(undefined)
+        ];
+        for(const html of pages) {
+            const list = directives(html);
+            /*  Neither falls back to default-src: absent, it allows anything  */
+            expect(list).toContain("base-uri 'self'");
+            expect(list).toContain("form-action 'self'");
+            expect(list).toContain("object-src 'none'");
+            /*  Each directive once: a browser reads the first and drops the rest  */
+            const names = list.map((d) => d.split(" ")[0]);
+            expect(new Set(names).size).toBe(names.length);
+            /*  Ignored in a <meta> policy, with a console error on every load  */
+            expect(names).not.toContain("frame-ancestors");
+            expect(names).not.toContain("sandbox");
+            expect(names).not.toContain("report-uri");
+        }
+        warn.mockRestore();
+    });
+
     test("a declared csp_connect_src goes into connect-src, comments left out", () => {
         const html = transform({
             title: "App",
@@ -77,7 +107,9 @@ describe("vite-plugin-yuneta-html", () => {
             ]
         });
         expect(connect_src(html)).toEqual(["'self'", "wss://ok:7301"]);
-        expect(html).not.toContain("base-uri");
+        /*  The one base-uri of the page is the policy's own  */
+        expect(directives(html).filter((d) => d.startsWith("base-uri"))).toEqual(["base-uri 'self'"]);
+        expect(html).not.toContain("base-uri *");
         expect(err).toHaveBeenCalledTimes(3);
         err.mockRestore();
     });

@@ -1470,7 +1470,7 @@ Three tools join it, each behind its own flag, all **on** by default:
 |---|---|
 | `with_header_filters` | a filter box in the header of each column a match means something on |
 | `with_columns_button` | a dialog that ticks which columns the table shows |
-| `with_export_button` | downloads what the table holds as CSV |
+| `with_export_button` | downloads what the table holds as CSV (a value that starts like a formula gets a `'` in front, see "Conventions") |
 
 **Not every column gets a filter box, on purpose.** A hook holds children, a
 dict holds a subtree, and a date cell shows a formatted string over an epoch
@@ -4825,6 +4825,42 @@ text is in the yunetas `CLAUDE.md` ("JS GUI conventions"); in short:
   columns.push({field: "x", title: header, titleFormatter: text_title_formatter});
   ```
 
+- **A table is exported as CSV with `yui_csv_downloader`, never with
+  Tabulator's own `"csv"`** (7.33.1+). A spreadsheet reads a cell that starts
+  with `=`, `+`, `-` or `@` as a formula, also inside the quotes of the CSV,
+  and Tabulator's downloader writes every value as it is. A value from
+  outside (a field of a record, a name in a treedb) would then run in the
+  spreadsheet of whoever opens the export.
+
+  ```js
+  import {yui_csv_downloader} from "@yuneta/gobj-ui/src/yui_csv.js";
+  tabulator.download(yui_csv_downloader, "nodes.csv");
+  ```
+
+  The file is the one Tabulator writes (the visible columns of the rows the
+  table holds, every cell quoted), with one difference: a text that starts
+  with `= + - @`, a tab, a carriage return or a line feed (behind any blanks)
+  gets a single quote in front, in the cells and in the column titles. This
+  is the rule of OWASP ("CSV Injection") with one exception: a text that is
+  a plain number (`"-5"`, `"+3.2"`, `"-1e3"`) is left as it is, and a value
+  that is a number in the table is never touched, so a negative value stays
+  a number in the spreadsheet.
+
+  | value in the table | field in the CSV | a spreadsheet shows |
+  |---|---|---|
+  | `=HYPERLINK("http://x","ok")` | `"'=HYPERLINK(""http://x"",""ok"")"` | the text, with the quote |
+  | `-pending` | `"'-pending"` | `'-pending` |
+  | `+34 600 123 456` | `"'+34 600 123 456"` | `'+34 600 123 456` |
+  | `-5` (number or text) | `"-5"` | the number -5 |
+  | `user@host`, `a=b` | unchanged | the text |
+
+  The quote is part of the cell: a spreadsheet shows it, and a program that
+  reads the CSV back gets it. Nothing takes it off, because nothing can tell
+  it from a quote the data had. A CSV is for a spreadsheet; what must come
+  back byte for byte is copied as JSON (`yui_copy_table_json()`).
+  `csv_safe_text(value)` and `csv_field(value)` of the same module do one
+  cell, for an export that is not a Tabulator's.
+
 - **Markup is said out loud: `html_markup()`.** Deliberate markup (an icon,
   an svg) goes into a description wrapped in `html_markup()` (gobj-js
   7.26.3+), never as a bare string, in the content slot or in a list of
@@ -5013,6 +5049,32 @@ export default { plugins: [ yunetaHtmlPlugin({ defaultTitle: "My App" }) ] };
   put pre-paint code in `public/<name>.js` and load it with `<script src>`),
   `style-src 'self' 'unsafe-inline'`, and `blob:`/`data:` where workers,
   images, media and fonts need them.
+- **`object-src 'none'`, `base-uri 'self'` and `form-action 'self'`**
+  (since 7.33.1) close what markup alone can do, with no script. `base-uri`
+  and `form-action` do not fall back to `default-src`: without them an
+  injected `<base href="https://other/">` moved every relative url of the
+  page to another origin, and an injected `<form action="https://other/">`
+  sent there what the user typed in it. So a form of an app has no `action`
+  on another origin (the forms of this library have none: a DOM handler
+  sends an event), and a page has no `<base>` to another origin. A login
+  that POSTS a form to an identity provider on another origin is refused by
+  this policy.
+- **What a `<meta>` policy cannot say goes in a header of the web server.**
+  A browser ignores `frame-ancestors`, `sandbox` and `report-uri` in a
+  `<meta>` policy, so the plugin does not write them. Who may put the page
+  in a frame (clickjacking) is said by the server that serves `index.html`.
+  With nginx, in the `server` block of the SPA:
+
+  ```nginx
+  add_header Content-Security-Policy "frame-ancestors 'self'" always;
+  add_header X-Frame-Options         "SAMEORIGIN" always;
+  add_header X-Content-Type-Options  "nosniff" always;
+  ```
+
+  The header and the `<meta>` are two policies and the browser enforces
+  both, so the header needs only the directives the `<meta>` cannot carry.
+  An `add_header` inside a `location` replaces every `add_header` of its
+  `server` block: repeat them there.
 - Every text from `config.json` is escaped where it lands in the markup.
 - **The build stamp** (7.27.29, build only): the plugin adds
   `<meta name="yuneta-build" content="<stamp>" data-version="<version>">` to

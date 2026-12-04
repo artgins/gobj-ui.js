@@ -153,13 +153,30 @@ export function yunetaHtmlPlugin(options = {}) {
           child-src 'self' blob:;
           img-src 'self' data: blob:;
           media-src 'self' data: blob:;
-          font-src 'self' data:;">`;
+          font-src 'self' data:;
+          object-src 'none';
+          base-uri 'self';
+          form-action 'self';">`;
                 /*  media-src: a treedb `file` column shows video and audio
                  *  too (yui_asset.js). A picked file is previewed from a
                  *  blob: url and a stored one arrives as a data: url when
                  *  no web server signs one. Without the directive both fell
                  *  back to default-src 'self' and the browser refused them,
                  *  while the same bytes as an image or a PDF showed.  */
+                /*  object-src, base-uri, form-action (7.33.1): the three that
+                 *  markup alone can use, with no script. base-uri and
+                 *  form-action do NOT fall back to default-src: without
+                 *  them an injected `<base href>` moved every relative url
+                 *  of the page (the bundle's own chunks) to another origin,
+                 *  and an injected `<form action>` sent what the user typed
+                 *  there. The forms of the library and of the apps have no
+                 *  action (a DOM handler sends an event), so 'self' costs
+                 *  them nothing. A PDF is drawn in an <iframe> (child-src),
+                 *  not in an <object>.
+                 *
+                 *  frame-ancestors, sandbox and report-uri are IGNORED in a
+                 *  <meta> policy: who may frame the page is said by the web
+                 *  server, in a header (README, "index.html").  */
                 }
 
                 /*------------------------------------------*
