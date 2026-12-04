@@ -5,6 +5,33 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.33.1 (2026-12-05)
+
+- Security: the Content-Security-Policy that `yunetaHtmlPlugin` writes into `index.html`
+  carries `object-src 'none'`, `base-uri 'self'` and `form-action 'self'`. Up to 7.33.0 it
+  had none of them, and `base-uri` and `form-action` do not fall back to `default-src`: with
+  markup injected in the page (no script needed), a `<base href>` moved every relative url of
+  the page to another origin and a `<form action>` sent there what the user typed in it. An
+  app whose page posts a form to another origin, or has a `<base>` to one, is refused by the
+  browser from this version on: gui_agent, gui_treedb, the demo and the project template do
+  neither (their forms have no `action`). `frame-ancestors`, `sandbox` and `report-uri` are ignored by a browser
+  in a `<meta>` policy and are not written: the README ("index.html") says the header the
+  web server must send (`Content-Security-Policy: frame-ancestors 'self'`). An app gets the
+  new policy with its next build on this version. Tests: `vite_plugin_yuneta_html.test.js`.
+- Security: the CSV that `C_YUI_TREEDB_TOPIC_WITH_FORM` exports (`with_export_button`) is
+  written by the new `yui_csv_downloader` (`src/yui_csv.js`) and not by Tabulator's own
+  `"csv"`, which writes every value as it is. A spreadsheet reads a cell that starts with
+  `=`, `+`, `-` or `@` as a formula, also inside the quotes of the CSV, so a value of a node
+  that somebody else wrote ran in the spreadsheet of whoever opened the export
+  (`=HYPERLINK(...)`, a DDE `=cmd|...`). Now a text that starts with one of them, or with a
+  tab, a carriage return or a line feed, gets a single quote in front (the rule of OWASP), in
+  the cells and in the column titles. A text that is a plain number (`"-5"`, `"+3.2"`) and a
+  value that is a number are left as they are. What a user sees: `'-pending` and
+  `'+34 600 123 456` in the spreadsheet, quote included, and the same quote in a program that
+  reads the CSV back. The rest of the file is byte for byte the one Tabulator wrote. The
+  module has no key and no CSS; an app that exports a table of its own imports it (README,
+  "Conventions"). Tests: `yui_csv.test.js`.
+
 ## 7.33.0 (2026-12-03)
 
 - SHELL.md: the example of an integration in an app creates the shell as a pure child and
