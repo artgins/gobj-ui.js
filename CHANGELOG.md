@@ -5,6 +5,66 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.33.2 (2026-12-05)
+
+Performance, measured in Chromium (headless, one core, alternated runs of 7.33.1 and this
+version, 8 rounds, mean and range). The figures of the graph are of the real
+`C_YUI_TREEDB_GRAPH` and G6 on a treedb of 3,000 records (133 cards on screen), fed with 100
+events of the backend queued at once, as the frames of a WebSocket that came while the
+thread was busy.
+
+- Performance: `C_G6_NODES_TREE` reconciles ONCE for a burst of changes of the data. Each
+  `EV_NODE_CREATED` / `EV_NODE_UPDATED` / `EV_NODE_DELETED` queued a reconcile of its own
+  -- a pass over everything on screen and two draws of G6 -- one behind the other, so a
+  hundred events drew the same picture a hundred times. Now a change asks for the reconcile
+  with an event the gobj posts to itself (`EV_RECONCILE_FOLD`, a new INTERNAL input event;
+  no output event is added): it runs on the next turn, reads the model as every change
+  before it left it, and a change that comes while one runs asks for the next. The
+  reconciles a reader asks for (a pill, the fold level, a refresh) are as before. 100
+  records created: 23.6 s (18.6-28.9) of a frozen tab became 1.8 s (1.6-2.3), 100
+  reconciles became 2; 100 records moved to another parent: 3.2 s (2.6-4.7) became 1.5 s
+  (1.1-2.9). With the events one by one, each after the page finished with the one before,
+  it is one reconcile per event as it was (4.8 s (4.4-5.5) and 3.7 s (3.4-4.2) for 100).
+  What a host sees: `EV_LEGEND_STATE` and `EV_FIND_RESULT` arrive once per reconcile, so
+  fewer times, and one turn after the change instead of in its turn.
+- Performance: an update that moves no fkey does not build the tree of the fold again. The
+  model is a pass over every record of every topic and it was built for each update of a
+  field: with the same fkeys (compared in order) the node of the model takes the new record.
+  And an update of a folded record whose links did not move draws nothing by itself. 100
+  updates of a field: 1.5 s (1.3-2.1) became 0.53 s (0.47-0.68), the time inside the events
+  464 ms became 22 ms. A created, a deleted and a moved record still build it (some 4 ms
+  each with 3,000 records): that is what is left of a burst now.
+- Performance: the reconcile reads the edges of G6 once, not the whole graph once per link.
+  `get_edge_by_link()` asked `graph.getData()` -- a new list of every node, every edge and
+  every combo -- for each link of each card on screen, to see whether the link was drawn:
+  13,300 copies of the graph for 100 updates, 2 now. The reconcile builds the set of the
+  links on screen once per pass (`links_on_screen()`), and outside it the question reads
+  the edges alone.
+- Performance: `C_YUI_TREEDB_GRAPH` answers a link (or an unlink) with one read. The
+  treedb says a link with the `EV_TREEDB_NODE_UPDATED` of the child it saved and the
+  `EV_TREEDB_NODE_LINKED` of the relationship, and the view answered the second by reading
+  BOTH nodes again: the child, which it had just received, and the parent -- three updates
+  of the engine and two reads per link. The child is not read again (its own update moves
+  the edge), and the parent is read with one read in flight per parent, the mechanism of
+  `C_YUI_TREEDB_TOPICS` whole: a link that comes while it is out marks it, its answer reads
+  once more, only the answer of the read in flight is taken, a whole read of the topic or
+  a drop of the session settles what is out. A re-read that fails is now a WARNING and not
+  the app's error dialog: a force-delete of a parent publishes UNLINKED per child, and the
+  read reaches the backend after the delete ("Node not found"). 100 links to 11 parents:
+  200 reads became 23, and with the three changes above 19.9 s (18.6-20.9) became 1.6 s
+  (1.4-1.8). Tests: `treedb_graph_link_reread.wiring.test.js`.
+- `C_YUI_UPLOT` takes `EV_APPEND_DATA {rows, drop}`: rows added to the chart that
+  `EV_LOAD_DATA` filled, the oldest `drop` points taken off, the values put through the
+  same rule. A chart that follows a window of time had only `EV_LOAD_DATA`, and each new
+  row was the whole history turned into columns again: in gui_agent's Monitor (4 charts, 40
+  series, 900 rows) that was 11.2 ms (9.7-12.4) of the 25.3 ms of a period, and 24.7 ms of
+  38.7 ms with 3,600 rows. An append the chart cannot take (not loaded, a series added
+  since, more points to drop than it holds) is refused with an ERROR and changes nothing.
+  A new input event: no host has to change. README ("Charts"). Tests:
+  `uplot_append_data.test.js`.
+- Tests: `g6_reconcile_burst.wiring.test.js` (the real engine on a G6 double that holds
+  the data and counts what it is asked; 5 of its 7 tests are red on 7.33.1).
+
 ## 7.33.1 (2026-12-05)
 
 - Security: the Content-Security-Policy that `yunetaHtmlPlugin` writes into `index.html`

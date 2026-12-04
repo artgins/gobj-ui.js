@@ -338,6 +338,25 @@ function beziercurve_path(u, sidx, i0, i1)
 
 
 /******************************************************
+ *  The value of a series in a row, as uPlot takes it: a
+ *  number or null as they come, "on" and "off" as 1 and 0.
+ ******************************************************/
+function series_value(gobj, value)
+{
+    if(is_string(value)) {
+        if(value.toLowerCase() === "on") {
+            value = 1;
+        } else if(value.toLowerCase() === "off") {
+            value = 0;
+        } else {
+            log_error(`${gobj_short_name(gobj)} value not contemplated: '${value}'`);
+            value = 0;
+        }
+    }
+    return value;
+}
+
+/******************************************************
  *
  ******************************************************/
 function ac_load_data(gobj, event, kw, src)
@@ -362,18 +381,7 @@ function ac_load_data(gobj, event, kw, src)
 
         for(let idx=1 ; idx<uplot.series.length; idx++) {
             let serie = uplot.series[idx];
-            let value = kw[i][serie.id];
-            if(is_string(value)) {
-                if(value.toLowerCase() === "on") {
-                    value = 1;
-                } else if(value.toLowerCase() === "off") {
-                    value = 0;
-                } else {
-                    log_error(`${gobj_short_name(gobj)} value not contemplated: '${value}'`);
-                    value = 0;
-                }
-            }
-            data[idx].push(value);
+            data[idx].push(series_value(gobj, kw[i][serie.id]));
         }
     }
 
@@ -400,6 +408,76 @@ function ac_load_data(gobj, event, kw, src)
             uplot.root.querySelector(".over").appendChild(heart);
         };
     });
+
+    return 0;
+}
+
+/******************************************************
+ *  More rows for the chart that EV_LOAD_DATA filled, and
+ *  the oldest ones out: a chart that follows a window of
+ *  time gets its next row without its whole history being
+ *  turned into columns again.
+ *
+ *      kw: {
+ *          rows: [row, ...]    as the rows of EV_LOAD_DATA,
+ *                              after the ones the chart holds
+ *          drop: N             points to take off the front
+ *                              first (0 when omitted)
+ *      }
+ *
+ *  The values go through what EV_LOAD_DATA puts them
+ *  through. It is for the host that knows what the chart
+ *  holds: the chart must hold one column per series (it
+ *  was loaded, and no series was added or deleted since)
+ *  and at least `drop` points, or the event is refused,
+ *  loudly, and nothing changes: load it again.
+ ******************************************************/
+function ac_append_data(gobj, event, kw, src)
+{
+    let uplot = gobj_read_attr(gobj, "uplot");
+    let rows = kw? kw.rows : null;
+    let drop = (kw && kw.drop !== undefined)? kw.drop : 0;
+
+    if(!Array.isArray(rows) || !Number.isInteger(drop) || drop < 0) {
+        log_error(`${gobj_short_name(gobj)}: ${event} needs {rows: [...], drop: N}`);
+        return -1;
+    }
+
+    let data = uplot.data;
+    let max_series = uplot.series.length;
+    if(!Array.isArray(data) || data.length !== max_series) {
+        log_error(`${gobj_short_name(gobj)}: ${event} on a chart of ${max_series - 1} series ` +
+            `that holds ${Array.isArray(data)? data.length - 1 : 0} columns of data: load it first`);
+        return -1;
+    }
+    for(let idx=0; idx<max_series; idx++) {
+        if(!Array.isArray(data[idx]) || data[idx].length !== data[0].length) {
+            log_error(`${gobj_short_name(gobj)}: ${event} on a chart whose columns ` +
+                `are not of one length: load it first`);
+            return -1;
+        }
+    }
+    if(drop > data[0].length) {
+        log_error(`${gobj_short_name(gobj)}: ${event} drops ${drop} points of a chart ` +
+            `that holds ${data[0].length}: load it first`);
+        return -1;
+    }
+
+    let tm = gobj_read_str_attr(gobj, "tm");
+    /*  New columns, not the chart's own changed in place: uPlot keeps
+     *  the ones it was given.  */
+    let next = [];
+    for(let idx=0; idx<max_series; idx++) {
+        next[idx] = drop? data[idx].slice(drop) : data[idx].slice();
+    }
+    for(let i=0; i<rows.length; i++) {
+        next[0].push(rows[i][tm]);
+        for(let idx=1; idx<max_series; idx++) {
+            let serie = uplot.series[idx];
+            next[idx].push(series_value(gobj, rows[i][serie.id]));
+        }
+    }
+    uplot.setData(next);
 
     return 0;
 }
@@ -555,6 +633,7 @@ function create_gclass(gclass_name)
     const states = [
         ["ST_IDLE", [
             ["EV_LOAD_DATA",            ac_load_data,           null],
+            ["EV_APPEND_DATA",          ac_append_data,         null],
             ["EV_ADD_SERIE",            ac_add_serie,           null],
             ["EV_DEL_SERIE",            ac_del_serie,           null],
             ["EV_CLEAR",                ac_clear,               null],
@@ -568,6 +647,7 @@ function create_gclass(gclass_name)
      *---------------------------------------------*/
     const event_types = [
         ["EV_LOAD_DATA",            0],
+        ["EV_APPEND_DATA",          0],
         ["EV_ADD_SERIE",            0],
         ["EV_DEL_SERIE",            0],
         ["EV_CLEAR",                0],
