@@ -2781,7 +2781,11 @@ Wiring: the engine publishes `EV_LEGEND_STATE` after every reconcile — one
 entry per topic (hidden ones included) with colour, total, visible, loose and
 flags, plus the main topic and `fold: {topic, level, levels}` for the toolbar's
 stepper — and the view paints the strip and the stepper from that and nothing
-else. A step is `EV_EXPAND_LEVEL` / `EV_COLLAPSE_LEVEL` (internal); the view
+else. A reconcile is not one per change of the data (7.33.2+): the records
+created, updated and deleted before a reconcile starts are all in that one,
+which the engine asks for with an event posted to itself
+(`EV_RECONCILE_FOLD`, internal), so a burst of a hundred events of the
+backend publishes `EV_LEGEND_STATE` two or three times, not a hundred. A step is `EV_EXPAND_LEVEL` / `EV_COLLAPSE_LEVEL` (internal); the view
 persists `fold_level` and forwards `EV_SET_FOLD_LEVEL {level}` (the engine's
 `EV_EXPAND_ALL` / `EV_COLLAPSE_ALL` are gone). Stepper keys: `expand one
 level`, `collapse one level`, `fold level`, `level`. The strip's clicks are `EV_LEGEND_TOPIC {topic, action}` with
@@ -4250,6 +4254,33 @@ import {yui_uplot_axes} from "@yuneta/gobj-ui/src/yui_uplot_ink.js";
 new uPlot({width: 600, height: 300, series: [{}, {label: "temperature"}],
            axes: yui_uplot_axes([{}])}, data, $el);
 ```
+
+**A chart that follows a window of time takes its next rows with
+`EV_APPEND_DATA`** (7.33.2+). `EV_LOAD_DATA` turns every row it is given into
+uPlot's columns, so a host that sent it the whole history with each new row
+(a monitor: a row per second, the last fifteen minutes) built those columns
+again every second. `EV_APPEND_DATA {rows, drop}` takes `drop` points off the
+front of what the chart holds and adds `rows` at the end, their values put
+through the rule of `EV_LOAD_DATA` (`"on"`/`"off"` are 1/0, `null` is a gap):
+
+```js
+gobj_send_event(chart, "EV_LOAD_DATA", rows, gobj);         // once: the history
+
+rows.push(row);                                             // each period
+let dropped = 0;
+while(rows.length && rows[0].tm < row.tm - window_seconds) {
+    rows.shift();
+    dropped++;
+}
+gobj_send_event(chart, "EV_APPEND_DATA", {rows: [row], drop: dropped}, gobj);
+```
+
+The host is the one that knows what the chart holds. An append the chart
+cannot take is refused with an ERROR and changes nothing -- a chart that was
+not loaded, a series added or deleted since the load, more points to drop
+than it holds: send `EV_LOAD_DATA` again. Measured in Chromium with gui_agent's
+Monitor (4 charts, 40 series, 900 rows): the columns built again were 11.2 ms
+of the 25.3 ms of a period.
 
 **The moments of a time axis are the app's language, 24 hours** (7.26.52).
 uPlot writes them from templates of its own, in English and 12 hours: `3pm`,

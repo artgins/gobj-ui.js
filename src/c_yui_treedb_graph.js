@@ -196,6 +196,8 @@ let PRIVATE_DATA = {
     _legend_state:      null,   /*  the engine's last EV_LEGEND_STATE  */
     _find_result:       null,   /*  ...and its last EV_FIND_RESULT  */
     _links_subscribed:  false,  /*  EV_TREEDB_NODE_LINKED/UNLINKED (treedb-wide)  */
+    parent_rereads:     null,   /*  Map of the linked parents being read again (reread_linked_parent)  */
+    reread_seq:         0,      /*  ...and the number of the last of those requests  */
 
     is_pinhold_window:  false, // inherited of v6, todo review
 };
@@ -222,6 +224,7 @@ function mt_create(gobj)
     /*  The drills of the raw-json viewer sent and not yet answered:
      *  answered on the disconnect edge (answer_drills_in_flight).  */
     priv.drills_in_flight = new Set();
+    priv.parent_rereads = new Map();
 
     /*
      *  CHILD subscription model
@@ -492,6 +495,8 @@ function ac_transport_state(gobj, event, kw, src)
     refresh_raw_json_button(gobj, connected);
     if(!connected) {
         answer_drills_in_flight(gobj);
+        /*  The transport answers nothing in flight on a close  */
+        gobj.priv.parent_rereads.clear();
     }
     return 0;
 }
@@ -1537,13 +1542,13 @@ function treedb_nodes(gobj, treedb_name, topic_name, options)
  *  owner of the edge model — the alternative (deriving the edge here from
  *  the event's parent/child ids) would duplicate it.
  ************************************************************/
-function treedb_get_node(gobj, treedb_name, topic_name, node_id)
+function treedb_get_node(gobj, treedb_name, topic_name, node_id, reread_seq)
 {
     let priv = gobj.priv;
 
     if(!priv.gobj_remote_yuno) {
         log_error(`${gobj_short_name(gobj)}: No gobj_remote_yuno defined`);
-        return;
+        return -1;
     }
 
     let kw = {
@@ -1558,6 +1563,8 @@ function treedb_get_node(gobj, treedb_name, topic_name, node_id)
 
     kw.__md_command__ = { // Data to be returned
         topic_name: topic_name,
+        node_id: node_id,
+        reread_seq: reread_seq
     };
 
     let ret = gobj_command(priv.gobj_remote_yuno,
@@ -1567,7 +1574,111 @@ function treedb_get_node(gobj, treedb_name, topic_name, node_id)
     );
     if(ret) {
         log_error(ret);
+        return -1;
     }
+    return 0;
+}
+
+/************************************************************
+ *  Read again a parent whose hook a link or an unlink moved
+ *  (ac_treedb_node_linked), ONE read in flight per parent: a
+ *  link that comes while it is out only marks it dirty, and
+ *  its answer asks once more (answer_linked_parent_reread).
+ *  A burst of links to one parent costs two reads of it, not
+ *  one per link -- each read is the parent with every child.
+ *  Each request carries its `seq`: only its own answer settles
+ *  the entry. The mechanism of C_YUI_TREEDB_TOPICS, whole.
+ ************************************************************/
+function reread_linked_parent(gobj, treedb_name, topic_name, node_id)
+{
+    let priv = gobj.priv;
+    let key = `${topic_name}\u0000${node_id}`;
+    let in_flight = priv.parent_rereads.get(key);
+    if(in_flight) {
+        in_flight.dirty = true;
+        return 0;
+    }
+    let seq = ++priv.reread_seq;
+    priv.parent_rereads.set(key, {dirty: false, seq: seq});
+    let ret = treedb_get_node(gobj, treedb_name, topic_name, node_id, seq);
+    if(ret < 0) {
+        priv.parent_rereads.delete(key);    // Error already logged
+    }
+    return ret;
+}
+
+/************************************************************
+ *  A whole read of a topic brought every record as it is now:
+ *  the re-reads of its parents still out have nothing to add,
+ *  and their answers, when they come, are not taken. It is also
+ *  what bounds an entry whose answer never comes on a live
+ *  session: the drop clears every entry (ac_transport_state),
+ *  the next read of the topic clears its own.
+ ************************************************************/
+function forget_topic_rereads(gobj, topic_name)
+{
+    let prefix = `${topic_name}\u0000`;
+    for(const key of Array.from(gobj.priv.parent_rereads.keys())) {
+        if(key.startsWith(prefix)) {
+            gobj.priv.parent_rereads.delete(key);
+        }
+    }
+}
+
+/************************************************************
+ *  The answer of a parent's re-read. It is a refresh nobody
+ *  asked for, so a failure is a warning, never the app's error
+ *  modal: a force-delete of a loaded parent publishes UNLINKED
+ *  per child, and the re-read reaches the backend after the
+ *  delete ("Node not found") -- in every open viewer.
+ *
+ *  Only the answer of the request in flight counts: one cut by
+ *  a drop, or superseded by a whole read of the topic, that
+ *  arrives after a new request went out must neither settle
+ *  the new one nor update the card with older data.
+ *
+ *  The parent goes to the engine as an UPDATE: its fkeys did
+ *  not move, its record (the hook, with its children) did.
+ *
+ *  Then, if links came while it was out, the parent is read
+ *  once more -- when its topic is still loaded.
+ ************************************************************/
+function answer_linked_parent_reread(gobj, result, comment, data, kw_command)
+{
+    let priv = gobj.priv;
+    let topic_name = kw_get_str(gobj, kw_command, "topic_name", "", 0);
+    let node_id = kw_get_str(gobj, kw_command, "node_id", "", 0);
+    let seq = kw_get_int(gobj, kw_command, "reread_seq", 0, 0);
+    let key = `${topic_name}\u0000${node_id}`;
+    let in_flight = priv.parent_rereads.get(key);
+    if(!in_flight || in_flight.seq !== seq) {
+        if(result < 0) {
+            log_warning(`${gobj_short_name(gobj)}: late failure of the re-read of ` +
+                `the linked parent '${topic_name}^${node_id}' dropped, it was ` +
+                `settled already (a drop, or a whole read of the topic): ${comment || ""}`);
+        }
+        return 0;
+    }
+    priv.parent_rereads.delete(key);
+
+    if(result < 0) {
+        log_warning(`${gobj_short_name(gobj)}: the re-read of the linked parent ` +
+            `'${topic_name}^${node_id}' failed: ${comment || ""}`);
+    } else if(priv.gobj_nodes_tree) {
+        gobj_send_event(priv.gobj_nodes_tree,
+            "EV_NODE_UPDATED",
+            {
+                topic_name: topic_name,
+                node: data
+            },
+            gobj
+        );
+    }
+
+    if(in_flight.dirty && is_connected(gobj) && priv._topics_subscribed[topic_name]) {
+        reread_linked_parent(gobj, priv.treedb_name, topic_name, node_id);  // Error already logged
+    }
+    return 0;
 }
 
 /************************************************************
@@ -2214,6 +2325,15 @@ function ac_mt_command_answer(gobj, event, kw, src)
         return 0;
     }
 
+    /*
+     *  A parent re-read because a link or an unlink moved its hook
+     *  (ac_treedb_node_linked). Before the generic error path: its
+     *  failure is a warning, never the app-wide modal.
+     */
+    if(command === "node") {
+        return answer_linked_parent_reread(gobj, result, comment, data, kw_command);
+    }
+
     if(result < 0) {
         if(command === "descs") {
             /*  The schema couldn't load (not a treedb, no authz for it, backend
@@ -2235,6 +2355,8 @@ function ac_mt_command_answer(gobj, event, kw, src)
 
         case "nodes":
             if(result >= 0) {
+                /*  Every record of the topic, as it is now  */
+                forget_topic_rereads(gobj, kw_get_str(gobj, kw_command, "topic_name", "", 0));
                 /*
                  *  Here it could update cols of `descs`
                  *  seeing if they have changed in schema argument (controlling the version?)
@@ -2246,24 +2368,6 @@ function ac_mt_command_answer(gobj, event, kw, src)
                         kw_command: kw_command,
                         schema: schema,
                         data: data
-                    },
-                    gobj
-                );
-            }
-            break;
-
-        case "node":
-            if(result >= 0) {
-                /*
-                 *  A node we re-read because its links changed. Feed it as an
-                 *  UPDATE: the tree diffs its fkey refs against the ones it
-                 *  holds and draws / clears exactly the edges that moved.
-                 */
-                gobj_send_event(priv.gobj_nodes_tree,
-                    "EV_NODE_UPDATED",
-                    {
-                        topic_name: kw_get_str(gobj, kw_command, "topic_name", "", 0),
-                        node: data
                     },
                     gobj
                 );
@@ -2406,13 +2510,21 @@ function ac_treedb_node_updated(gobj, event, kw, src)
  *      {hook_name, parent_topic_name, child_topic_name,
  *       parent_id, child_id, treedb_name}
  *
- *  An edge IS a fkey of the CHILD (link-saves-child), so the child is what
- *  must be resynced — re-read it, and its EV_NODE_UPDATED diff moves the
- *  edge. The PARENT is re-read too: its hook (the children list it shows,
- *  and what the hook-data viewer reads) changed in memory even though it was
- *  never saved.
+ *  An edge IS a fkey of the CHILD (link-saves-child), and the treedb
+ *  publishes the child it saved as its own EV_TREEDB_NODE_UPDATED: that
+ *  update is what moves the edge (ac_treedb_node_updated), so the child is
+ *  NOT read again here. It was, and a link cost three updates of the
+ *  engine and two reads: the child's update, the child read again (the
+ *  same record), and the parent. A link that saves no child (the pair was
+ *  linked already, or only the parent's hook was filled) moved no fkey:
+ *  there is no edge to move.
  *
- *  Only topics already loaded in the graph are re-read: a link to a topic
+ *  The PARENT is what the event does not carry: its hook (the children
+ *  list it shows, and what the hook-data viewer reads) changed in memory
+ *  even though it was never saved. It is read again, one read in flight
+ *  per parent (reread_linked_parent).
+ *
+ *  Only a topic already loaded in the graph is re-read: a link to a topic
  *  the user never opened has no node here to update.
  ********************************************/
 function ac_treedb_node_linked(gobj, event, kw, src)
@@ -2424,7 +2536,6 @@ function ac_treedb_node_linked(gobj, event, kw, src)
     let priv = gobj.priv;
     let treedb_name = kw_get_str(gobj, kw, "treedb_name", "", 0);
     let parent_topic_name = kw_get_str(gobj, kw, "parent_topic_name", "", 0);
-    let child_topic_name = kw_get_str(gobj, kw, "child_topic_name", "", 0);
     let parent_id = kw_get_str(gobj, kw, "parent_id", "", 0);
     let child_id = kw_get_str(gobj, kw, "child_id", "", 0);
 
@@ -2437,14 +2548,11 @@ function ac_treedb_node_linked(gobj, event, kw, src)
         return -1;
     }
 
-    if(priv._topics_subscribed[child_topic_name]) {
-        treedb_get_node(gobj, treedb_name, child_topic_name, child_id);
-    }
-    if(priv._topics_subscribed[parent_topic_name]) {
-        treedb_get_node(gobj, treedb_name, parent_topic_name, parent_id);
+    if(!priv._topics_subscribed[parent_topic_name]) {
+        return 0;
     }
 
-    return 0;
+    return reread_linked_parent(gobj, treedb_name, parent_topic_name, parent_id); // Error already logged
 }
 
 /********************************************

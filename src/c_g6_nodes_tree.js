@@ -803,6 +803,8 @@ let PRIVATE_DATA = {
     _pill_sig:          null,       // Map<node_id, string>: the pills a card was painted with
     _open_nodes:        null,       // Set<node_id>: the nodes toggled AGAINST `node_mode`
     _fold_busy:         false,      // a reconcile is in flight
+    _reconcile_asked:   false,      // a reconcile for the changes of the data is asked, not started (request_reconcile)
+    _links_on_screen:   null,       // Set of link_key(): the edges, while a reconcile draws the links (or null)
 };
 
 let __gclass__ = null;
@@ -1125,7 +1127,9 @@ function get_edge_by_link(gobj, parent_topic, parent_id, hook_name,
 {
     let priv = gobj.priv;
     let graph = priv.graph;
-    let edges = graph.getData().edges || [];
+    /*  The edges alone: getData() also builds the list of every node
+     *  and of every combo, and it was asked once per link.  */
+    let edges = graph.getEdgeData() || [];
     return edges.find(e =>
         e.data &&
         e.data.parent_topic === parent_topic &&
@@ -1135,6 +1139,40 @@ function get_edge_by_link(gobj, parent_topic, parent_id, hook_name,
         e.data.child_id     === child_id &&
         e.data.fkey_name    === fkey_name
     ) || null;
+}
+
+/************************************************************
+ *  A link as a key: the six values get_edge_by_link() compares.
+ *  As a JSON list, so that no value can run into the next one.
+ ************************************************************/
+function link_key(parent_topic, parent_id, hook_name,
+                  child_topic, child_id, fkey_name)
+{
+    return JSON.stringify([
+        parent_topic, parent_id, hook_name, child_topic, child_id, fkey_name
+    ]);
+}
+
+/************************************************************
+ *  The links on screen, as a Set of link_key(): for a pass that
+ *  draws the links of MANY nodes (the reconcile), where asking
+ *  get_edge_by_link() per link reads every edge per link. It is
+ *  built for one pass, kept current by draw_link() while the
+ *  pass lasts, and dropped: nobody else keeps it up to date.
+ ************************************************************/
+function links_on_screen(gobj)
+{
+    let keys = new Set();
+    for(let e of (gobj.priv.graph.getEdgeData() || [])) {
+        let d = e.data;
+        if(d && d.parent_topic !== undefined) {
+            keys.add(link_key(
+                d.parent_topic, d.parent_id, d.hook_name,
+                d.child_topic, d.child_id, d.fkey_name
+            ));
+        }
+    }
+    return keys;
 }
 
 /************************************************************
@@ -3230,8 +3268,16 @@ function draw_link(
     /*  Once. The reconcile after a fold redraws the links of every
      *  visible node, and an edge id is a counter: without this every
      *  reconcile laid a second line over the first.  */
-    if(get_edge_by_link(gobj, parent_topic, parent_id, hook_name,
-                        child_topic, child_id, fkey_name)) {
+    let on_screen = priv._links_on_screen;  /*  a reconcile's pass, or null  */
+    let key = on_screen? link_key(
+        parent_topic, parent_id, hook_name, child_topic, child_id, fkey_name
+    ) : "";
+    if(on_screen) {
+        if(on_screen.has(key)) {
+            return;
+        }
+    } else if(get_edge_by_link(gobj, parent_topic, parent_id, hook_name,
+                               child_topic, child_id, fkey_name)) {
         return;
     }
 
@@ -3277,6 +3323,9 @@ function draw_link(
 
     try {
         graph.addEdgeData([edge]);
+        if(on_screen) {
+            on_screen.add(key);
+        }
     } catch(e) {
         if(verbose) {
             log_error(e.message);
@@ -10513,11 +10562,70 @@ function reconcile_fold(gobj, opts)
 {
     let priv = gobj.priv;
 
-    let run = () => reconcile_fold_now(gobj, opts || {}).catch((e) => {
-        log_error(`${gobj_short_name(gobj)}: reconcile failed: ${e}`);
-    });
+    let run = () => {
+        if(opts && opts.asked) {
+            /*  It starts: what changes from here on is not in it, and
+             *  asks for the next one (request_reconcile).  */
+            priv._reconcile_asked = false;
+        }
+        return reconcile_fold_now(gobj, opts || {}).catch((e) => {
+            log_error(`${gobj_short_name(gobj)}: reconcile failed: ${e}`);
+        });
+    };
     priv._fold_chain = (priv._fold_chain || Promise.resolve()).then(run, run);
     return priv._fold_chain;
+}
+
+/************************************************************
+ *  The DATA changed (a record created, updated, deleted): ask
+ *  for a reconcile, ONE for all the changes that come before it
+ *  starts.
+ *
+ *  Each change used to queue its own reconcile, and a reconcile
+ *  is a pass over everything on screen and two draws of G6: a
+ *  burst of events from the backend (an import, a link, which
+ *  publishes several) queued one behind the other, and the tab
+ *  drew the same picture once per event. A reconcile reads the
+ *  model when it STARTS, so one that has not started yet already
+ *  covers every change made before it does.
+ *
+ *  Asked with an event posted to the gobj itself: the reconcile
+ *  runs on the next turn, from its own action, and the machine
+ *  trace shows it. The reconciles a reader asks for (a pill, the
+ *  fold level, a refresh) carry their own options -- the node to
+ *  hold still, a layout -- and are not this one: they go straight
+ *  to reconcile_fold(), as before.
+ ************************************************************/
+function request_reconcile(gobj)
+{
+    let priv = gobj.priv;
+
+    if(priv._reconcile_asked) {
+        return;
+    }
+    priv._reconcile_asked = true;
+    if(gobj_post_event(gobj, "EV_RECONCILE_FOLD", {}, gobj) < 0) {
+        /*  Error already logged. Not posted: done now, as it was before.  */
+        priv._reconcile_asked = false;
+        reconcile_fold(gobj, {});
+    }
+}
+
+/************************************************************
+ *  The values of the fkey columns of a record, in order, as one
+ *  text: two records with the same one hang from the same parents
+ *  in the same order, so the tree of the fold is the same for both.
+ ************************************************************/
+function fkeys_signature(desc, record)
+{
+    let values = [];
+    for(let col of desc.cols) {
+        if(col.fkey) {
+            let v = record[col.id];
+            values.push(v === undefined? null : v);
+        }
+    }
+    return JSON.stringify(values);
 }
 
 async function reconcile_fold_now(gobj, opts)
@@ -10685,12 +10793,20 @@ async function reconcile_fold_apply(gobj, opts, visible)
 
     /*  The links between what is visible. draw_link draws each once
      *  and skips the ones whose other end is off screen.  */
-    for(let key of visible) {
-        let node = model.nodes.get(key);
-        let desc = priv.descs[node.topic_name];
-        if(desc) {
-            draw_links(gobj, desc, node.record, false);
+    /*  The edges are read ONCE for the pass, here: after the nodes that
+     *  are gone took their edges with them, and with no await before the
+     *  end of the loop, so nothing else adds or removes an edge.  */
+    priv._links_on_screen = links_on_screen(gobj);
+    try {
+        for(let key of visible) {
+            let node = model.nodes.get(key);
+            let desc = priv.descs[node.topic_name];
+            if(desc) {
+                draw_links(gobj, desc, node.record, false);
+            }
         }
+    } finally {
+        priv._links_on_screen = null;
     }
 
     /*  The `+N` chips.  */
@@ -11275,7 +11391,7 @@ function ac_node_created(gobj, event, kw, src)
      */
     rebuild_fold_model(gobj);
     fold_reveal(priv._fold_model, priv._fold_state, fold_node_key(topic_name, String(node.id)));
-    reconcile_fold(gobj, {});
+    request_reconcile(gobj);
 
     return 0;
 }
@@ -11350,6 +11466,10 @@ function ac_node_updated(gobj, event, kw, src)
      */
     let old_refs = old_record ? collect_fkey_refs(desc, old_record) : new Set();
     let new_refs = collect_fkey_refs(desc, node);
+    /*  Did the record move in the tree? Its fkeys are the tree.  */
+    let same_fkeys = !!old_record &&
+        fkeys_signature(desc, old_record) === fkeys_signature(desc, node);
+    let drawn = false;      /*  did this update change what G6 holds?  */
 
     history_pause(gobj);
 
@@ -11358,6 +11478,7 @@ function ac_node_updated(gobj, event, kw, src)
         if(!new_refs.has(ref)) {
             let [col_idx, fkey_value] = ref.split("\t");
             clear_link(gobj, topic_name, node.id, cols[parseInt(col_idx)], fkey_value, false);
+            drawn = true;
         }
     }
 
@@ -11382,6 +11503,7 @@ function ac_node_updated(gobj, event, kw, src)
     }
     if(on_screen) {
         update_topic_node(gobj, desc, node_name, node);
+        drawn = true;
     }
 
     // Draw edges for refs that appeared (draw_link skips an end off screen)
@@ -11389,17 +11511,37 @@ function ac_node_updated(gobj, event, kw, src)
         if(!old_refs.has(ref)) {
             let [col_idx, fkey_value] = ref.split("\t");
             draw_link(gobj, topic_name, node.id, cols[parseInt(col_idx)], fkey_value, false);
+            drawn = true;
         }
     }
 
-    graph_draw(gobj).then(() => {
+    if(drawn) {
+        graph_draw(gobj).then(() => {
+            history_resume(gobj);
+        });
+    } else {
+        /*  A folded record whose links did not move: G6 holds nothing
+         *  of it, there is nothing to draw.  */
         history_resume(gobj);
-    });
+    }
 
     /*  The links are the tree: a moved fkey moves the record from one
-     *  parent's pill to another's.  */
-    rebuild_fold_model(gobj);
-    reconcile_fold(gobj, {});
+     *  parent's pill to another's. With the same fkeys the tree is the
+     *  one the model holds, and only the record in it is the new one:
+     *  the model is a pass over EVERY record of every topic, and it was
+     *  built again for each update of a field.  */
+    let model = same_fkeys? priv._fold_model : null;
+    let model_node = model
+        ? model.nodes.get(fold_node_key(topic_name, String(node.id)))
+        : null;
+    if(model_node) {
+        model_node.record = node;
+    } else if(!model || !model.hidden.has(topic_name)) {
+        /*  (A hidden topic has no node in the model: with the same
+         *  fkeys there is nothing of it to change.)  */
+        rebuild_fold_model(gobj);
+    }
+    request_reconcile(gobj);
 
     return 0;
 }
@@ -11449,8 +11591,18 @@ function ac_node_deleted(gobj, event, kw, src)
     });
 
     rebuild_fold_model(gobj);
-    reconcile_fold(gobj, {});
+    request_reconcile(gobj);
 
+    return 0;
+}
+
+/************************************************************
+ *  The reconcile the changes of the data asked for
+ *  (request_reconcile), posted by the gobj to itself.
+ ************************************************************/
+function ac_reconcile_fold(gobj, event, kw, src)
+{
+    reconcile_fold(gobj, {asked: true});
     return 0;
 }
 
@@ -13164,6 +13316,7 @@ function create_gclass(gclass_name)
             ["EV_NODE_UPDATED",             ac_node_updated,        null],
             ["EV_NODE_DELETED",             ac_node_deleted,        null],
             ["EV_GRAPHS_WRITE_REFUSED",     ac_graphs_write_refused, null],
+            ["EV_RECONCILE_FOLD",           ac_reconcile_fold,      null],
 
             /*--- Graph interaction events ---*/
             ["EV_NODE_CLICK",               ac_node_click,          null],
@@ -13251,6 +13404,7 @@ function create_gclass(gclass_name)
         ["EV_NODE_UPDATED",             0],
         ["EV_NODE_DELETED",             0],
         ["EV_GRAPHS_WRITE_REFUSED",     0],
+        ["EV_RECONCILE_FOLD",           0],     /*  internal, posted to itself  */
 
         /*--- Graph interaction (internal) ---*/
         ["EV_NODE_CLICK",               0],
