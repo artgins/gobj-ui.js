@@ -45,7 +45,7 @@
     "acorn": "^8.19.0"
   },
   "devDependencies": {
-    "@rollup/plugin-terser": "^1.0.2",
+    "@rollup/plugin-terser": "^1.1.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@yuneta/gobj-js": "^7.32.0",
     "jsdom": "^31.0.1",
