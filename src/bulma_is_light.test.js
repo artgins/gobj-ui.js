@@ -133,6 +133,14 @@ describe("yui_tint", () => {
         expect(yui_tint("is-light")).toBe("");
     });
 
+    it("refuses black, dark and white: their soft chip is unreadable in a theme", () => {
+        for(let name of ["black", "dark", "white"]) {
+            expect(TINTABLE).not.toContain(name);
+            expect(yui_tint(name)).toBe("");
+            expect(yui_tint(`is-${name}`)).toBe("");
+        }
+    });
+
     it("answers nothing for nothing", () => {
         expect(yui_tint("")).toBe("");
         expect(yui_tint(undefined)).toBe("");

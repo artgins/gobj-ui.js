@@ -10,6 +10,13 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 The first release after 7.33.0: it carries the entries of 7.33.1 below, which
 was never published.
 
+- `yui_tint()` answers nothing for `black`, `dark` and `white`, as for any colour it cannot
+  vouch for: the chip is the neutral one. In the dark theme `tag is-dark is-light` wrote its
+  text rgb(214,217,224) on rgb(243,244,246), a contrast of 1.28:1 (4.5:1 is the floor).
+  No view of gobj-ui passes those three, so none changes. An app that did gets the neutral
+  chip; to keep the colour, pass the plain class (`is-dark`). `text` and `ghost` are not
+  measured yet.
+
 Performance, measured in Chromium (headless, one core, alternated runs of 7.33.1 and this
 version, 8 rounds, mean and range). The figures of the graph are of the real
 `C_YUI_TREEDB_GRAPH` and G6 on a treedb of 3,000 records (133 cards on screen), fed with 100

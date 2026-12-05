@@ -36,11 +36,15 @@
 
 /*
  *  Bulma's colours, minus 'light' -- which is exactly the one that must
- *  never be softened with itself.
+ *  never be softened with itself -- and minus 'black', 'dark' and
+ *  'white': their soft variant is near the page itself in one of the two
+ *  themes. Measured in the dark theme: `tag is-dark is-light` wrote text
+ *  rgb(214,217,224) on rgb(243,244,246), a contrast of 1.28:1 (4.5:1 is
+ *  the floor). They come back empty, the neutral chip.
  */
 const TINTABLE = [
     "primary", "link", "info", "success", "warning",
-    "danger", "black", "dark", "white", "text", "ghost"
+    "danger", "text", "ghost"
 ];
 
 /***************************************************************
@@ -49,6 +53,7 @@ const TINTABLE = [
  *      yui_tint("warning")     -> "is-warning is-light"
  *      yui_tint("is-warning")  -> "is-warning is-light"
  *      yui_tint("light")       -> ""     (there is nothing to soften)
+ *      yui_tint("dark")        -> ""     (and "black", "white": unreadable soft)
  *      yui_tint("")            -> ""
  *      yui_tint(undefined)     -> ""
  *
