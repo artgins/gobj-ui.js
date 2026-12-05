@@ -7,6 +7,9 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## 7.33.2 (2026-12-05)
 
+The first release after 7.33.0: it carries the entries of 7.33.1 below, which
+was never published.
+
 Performance, measured in Chromium (headless, one core, alternated runs of 7.33.1 and this
 version, 8 rounds, mean and range). The figures of the graph are of the real
 `C_YUI_TREEDB_GRAPH` and G6 on a treedb of 3,000 records (133 cards on screen), fed with 100
@@ -65,7 +68,7 @@ thread was busy.
 - Tests: `g6_reconcile_burst.wiring.test.js` (the real engine on a G6 double that holds
   the data and counts what it is asked; 5 of its 7 tests are red on 7.33.1).
 
-## 7.33.1 (2026-12-05)
+## 7.33.1 (2026-12-05, not published: released as 7.33.2)
 
 - Security: the Content-Security-Policy that `yunetaHtmlPlugin` writes into `index.html`
   carries `object-src 'none'`, `base-uri 'self'` and `form-action 'self'`. Up to 7.33.0 it
