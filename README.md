@@ -4626,7 +4626,7 @@ import {
 
 let table = new Tabulator($div, {
     ...yui_tabulator_lang(t),
-    ...yui_table_paging(),
+    ...yui_table_paging({persist_id: "accounts"}),
     data:    rows,                          /*  every row  */
     columns: yui_table_filters([
         {title: t("email"),   field: "username"},
@@ -4635,7 +4635,7 @@ let table = new Tabulator($div, {
          formatter: actions_formatter},
     ]),
 });
-yui_table_wire(table, t);
+yui_table_wire(table, t, {persist_id: "accounts"});
 ```
 
 `yui_table_paging(opts)` gives the pagination settings: local pagination,
@@ -4648,6 +4648,48 @@ numbers: the rows that the filter leaves and the rows that the table holds
 ("12 / 27 rows"). A status line under the table that only counts its rows
 is then not necessary. The table locale gives its word, so
 the word changes language with `yui_tabulator_relocalize()`.
+
+The table remembers the rows per page that the reader chose (7.33.3+).
+Give `opts.persist_id` to `yui_table_paging()`, and the same name to
+`yui_table_wire()`. The name must be unique in the app: two tables with the
+same name share one size. `yui_table_paging()` reads the size from the
+localStorage of the browser, under the key `yui_table_page_size:<persist_id>`.
+`yui_table_wire()` writes the size each time the reader picks one. So the
+size is kept for each table and in each browser, like the theme. A table
+with no `persist_id` remembers nothing.
+
+The table takes a kept size only when its selector offers that size. If the
+sizes of a table change, a kept size that the selector does not offer opens
+the table at its default. Tabulator also sends `pageSizeChanged` when it
+builds the table, with the size that the table opens at. The helpers do not
+write that size, because a size kept by mistake stays in the browser. A
+later change of the default then does not reach that reader. A size that
+the reader picks is written, also when it is the default.
+
+A table that pages from the backend does not take `yui_table_paging()`. It
+uses the two halves itself. `yui_table_restore_page_size(settings,
+persist_id)` gives a copy of the Tabulator settings with the kept size.
+`yui_table_keep_page_size(table, persist_id)` writes the size that the reader
+picks. Call it right after `new Tabulator(...)`:
+
+```js
+import {
+    yui_table_restore_page_size,
+    yui_table_keep_page_size,
+} from "@yuneta/gobj-ui/src/yui_table_standard.js";
+
+let table = new Tabulator($div, yui_table_restore_page_size({
+    pagination:             true,
+    paginationMode:         "remote",
+    paginationSize:         50,
+    paginationSizeSelector: [50, 100, 200, 500],
+    ajaxRequestFunc:        request_page,
+}, "records"));
+yui_table_keep_page_size(table, "records");
+```
+
+`C_YUI_TREEDB_TOPIC_WITH_FORM` keeps its size since 7.23.51, one for each
+topic, under a key of its own. Its host does nothing for it.
 
 A tree table (`dataTree`) counts its top rows. The count does not include
 the children of an open row, so it stays the same when a row opens or
@@ -4722,10 +4764,11 @@ same function, so only the children that match are shown:
 `yui_tree_filter()` is the `dataTreeChildField` of the table, `"_children"`
 by default.
 
-`yui_table_wire(table, t)` names each filter box ("filter by column") and
-adds its ✕ (`yui_table_filter_clear()`). It does this when the table is
-built and again each time Tabulator builds the columns again. Call it right
-after `new Tabulator(...)`.
+`yui_table_wire(table, t, opts)` names each filter box ("filter by column")
+and adds its ✕ (`yui_table_filter_clear()`). It does this when the table is
+built and again each time Tabulator builds the columns again. With
+`opts.persist_id` it also writes the rows per page that the reader picks
+(`yui_table_keep_page_size()`). Call it right after `new Tabulator(...)`.
 
 The app must define the keys `"rows"`, `"rows_one"`, `"filter by column"`
 and `"clear"`, and the paginator keys of `yui_tabulator_lang()`. The count
@@ -4975,13 +5018,16 @@ the tables of `gui_treedb` and `gui_agent`. Other tables can obey it too.
 4. Each toolbar above the table takes one row. When the row does not fit,
    it scrolls sideways with its arrows (`yui_toolbar()`). It never wraps into
    a second row.
+5. The table remembers the rows per page that the reader chose, for each
+   table and in each browser (`persist_id`, 7.33.3+).
 
 There is one exception: the records of a timeranger2 topic. A topic can
 hold millions of records, so those tables do not obey point 3. They page
 from the backend (remote pagination). Their filters are the ones that the
 backend can apply, or they filter the page that is loaded, and the table
 says so. The live view of a topic holds a rolling buffer of the newest
-records, so it has no pages. These tables obey point 4.
+records, so it has no pages. These tables obey points 4 and 5. The live
+view has no pages, so it obeys point 4 only.
 
 How to write it: the table with `yui_table_standard.js` (see
 [The standard table](#the-standard-table-yui_table_standardjs)), the

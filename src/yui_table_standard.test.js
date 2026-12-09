@@ -29,7 +29,43 @@ import {
     yui_text_filter,
     yui_tree_filter,
     yui_table_wire,
+    yui_table_restore_page_size,
+    yui_table_keep_page_size,
 } from "./yui_table_standard.js";
+
+/*  A table that only takes listeners, and sends Tabulator's events.  */
+function fake_table(opening_size)
+{
+    let listeners = {};
+    return {
+        options: {paginationSize: opening_size},
+        on(name, fn) {
+            (listeners[name] = listeners[name] || []).push(fn);
+        },
+        emit(name, ...args) {
+            for(const fn of (listeners[name] || [])) {
+                fn(...args);
+            }
+        },
+        events() {
+            return Object.keys(listeners).sort();
+        }
+    };
+}
+
+function with_logs(fn)
+{
+    let logged = [];
+    set_log_callback((level, msg) => {
+        logged.push({level: String(level), msg: String(msg)});
+    });
+    try {
+        fn();
+    } finally {
+        set_log_callback(null);
+    }
+    return logged;
+}
 
 describe("the paging", () => {
     test("is local, always on, with the standard sizes", () => {
@@ -315,6 +351,101 @@ describe("the wiring", () => {
 
     test("a table that is not there is ignored", () => {
         expect(() => yui_table_wire(null, (k) => k)).not.toThrow();
+    });
+
+    test("with a persist_id it also keeps the rows per page", () => {
+        let table = fake_table(25);
+        yui_table_wire(table, (k) => k, {persist_id: "wired"});
+        expect(table.events()).toEqual(["columnsLoaded", "pageSizeChanged", "tableBuilt"]);
+        table.emit("pageSizeChanged", 100);
+        expect(window.localStorage.getItem("yui_table_page_size:wired")).toBe("100");
+    });
+});
+
+describe("the rows per page are remembered", () => {
+    const KEY = "yui_table_page_size:";
+
+    test("with no persist_id nothing is read or written", () => {
+        window.localStorage.setItem(KEY + "undefined", "50");
+        expect(yui_table_paging().paginationSize).toBe(25);
+        let table = fake_table(25);
+        yui_table_keep_page_size(table, undefined);
+        expect(table.events()).toEqual([]);
+    });
+
+    test("the table opens at the size kept under its name", () => {
+        window.localStorage.setItem(KEY + "users", "100");
+        expect(yui_table_paging({persist_id: "users"}).paginationSize).toBe(100);
+        expect(yui_table_paging({persist_id: "other"}).paginationSize).toBe(25);
+    });
+
+    test("All is kept as all", () => {
+        window.localStorage.setItem(KEY + "all", "true");
+        expect(yui_table_paging({persist_id: "all"}).paginationSize).toBe(true);
+    });
+
+    test("a size the selector does not offer opens the table at its default", () => {
+        window.localStorage.setItem(KEY + "old", "500");
+        let logged = with_logs(() => {
+            expect(yui_table_paging({persist_id: "old"}).paginationSize).toBe(25);
+        });
+        expect(logged.filter((l) => l.msg.includes(KEY + "old"))).toEqual([]);
+    });
+
+    test("a value that is no size is said, and the table opens at its default", () => {
+        window.localStorage.setItem(KEY + "junk", "\"many\"");
+        let logged = with_logs(() => {
+            expect(yui_table_paging({persist_id: "junk"}).paginationSize).toBe(25);
+        });
+        expect(logged.filter((l) => l.level === "warning" && l.msg.includes(KEY + "junk")).length)
+            .toBe(1);
+    });
+
+    test("the settings are copied, never changed in place", () => {
+        window.localStorage.setItem(KEY + "copy", "50");
+        let settings = {pagination: true, paginationSize: 25, paginationSizeSelector: [25, 50]};
+        let restored = yui_table_restore_page_size(settings, "copy");
+        expect(restored.paginationSize).toBe(50);
+        expect(settings.paginationSize).toBe(25);
+    });
+
+    test("no pagination, or no list of sizes, reads nothing", () => {
+        window.localStorage.setItem(KEY + "bare", "50");
+        let off = {pagination: false, paginationSize: 25, paginationSizeSelector: [25, 50]};
+        expect(yui_table_restore_page_size(off, "bare")).toBe(off);
+        let auto = {pagination: true, paginationSize: 25, paginationSizeSelector: true};
+        expect(yui_table_restore_page_size(auto, "bare")).toBe(auto);
+    });
+
+    test("the announcement of the build is not written; a choice is, the default too", () => {
+        let table = fake_table(25);
+        yui_table_keep_page_size(table, "choice");
+        table.emit("pageSizeChanged", 25);
+        expect(window.localStorage.getItem(KEY + "choice")).toBe(null);
+        table.emit("pageSizeChanged", true);
+        expect(window.localStorage.getItem(KEY + "choice")).toBe("true");
+        table.emit("pageSizeChanged", 25);
+        expect(window.localStorage.getItem(KEY + "choice")).toBe("25");
+    });
+
+    test("with no size of its own, Tabulator's first one is the build's", () => {
+        let table = fake_table(undefined);
+        yui_table_keep_page_size(table, "auto");
+        table.emit("pageSizeChanged", 17);
+        expect(window.localStorage.getItem(KEY + "auto")).toBe(null);
+        table.emit("pageSizeChanged", 50);
+        expect(window.localStorage.getItem(KEY + "auto")).toBe("50");
+    });
+
+    test("a bad size from the table is an error, and nothing is written", () => {
+        let table = fake_table(25);
+        yui_table_keep_page_size(table, "bad");
+        let logged = with_logs(() => {
+            table.emit("pageSizeChanged", NaN);
+        });
+        expect(window.localStorage.getItem(KEY + "bad")).toBe(null);
+        expect(logged.filter((l) => l.level === "error" && l.msg.includes("\"bad\": bad page size"))
+            .length).toBe(1);
     });
 });
 

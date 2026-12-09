@@ -1,6 +1,6 @@
 {
   "name": "@yuneta/gobj-ui",
-  "version": "7.33.2",
+  "version": "7.33.3",
   "license": "MIT",
   "type": "module",
   "main": "dist/gobj-ui.cjs.js",
@@ -47,9 +47,9 @@
   "devDependencies": {
     "@rollup/plugin-terser": "^1.1.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "@yuneta/gobj-js": "^7.32.0",
+    "@yuneta/gobj-js": "^7.33.0",
     "jsdom": "^31.0.1",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {

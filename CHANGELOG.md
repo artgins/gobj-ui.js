@@ -5,6 +5,21 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.33.3 (2026-12-09)
+
+- The standard table remembers its rows per page, per table and per browser. Give
+  `yui_table_paging({persist_id})` and `yui_table_wire(table, t, {persist_id})` the same
+  name: the table opens at the size the reader picked last time, kept in localStorage under
+  `yui_table_page_size:<persist_id>`. A table with no `persist_id` remembers nothing, as
+  before. A kept size that the selector does not offer opens the table at its default.
+  Tabulator also sends `pageSizeChanged` when it builds a table, with the size it opens at;
+  that one is not written, so a later change of a default still reaches every browser. A
+  table that pages from the backend uses the two halves itself:
+  `yui_table_restore_page_size(settings, persist_id)` and
+  `yui_table_keep_page_size(table, persist_id)` (new exports). The treedb editor kept its
+  size already, per topic, since 7.23.51, and does not change.
+- Dev dependencies: `@yuneta/gobj-js` ^7.33.0, `vite` ^8.4.2.
+
 ## 7.33.2 (2026-12-05)
 
 The first release after 7.33.0: it carries the entries of 7.33.1 below, which

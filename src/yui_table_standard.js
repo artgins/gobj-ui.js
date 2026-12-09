@@ -18,10 +18,21 @@
  *
  *              let table = new Tabulator($div, {
  *                  ...yui_tabulator_lang(t),
- *                  ...yui_table_paging(),
+ *                  ...yui_table_paging({persist_id: "accounts"}),
  *                  columns: yui_table_filters(columns),
  *              });
- *              yui_table_wire(table, t);
+ *              yui_table_wire(table, t, {persist_id: "accounts"});
+ *
+ *          THE ROWS PER PAGE ARE REMEMBERED, per table and per browser
+ *          (localStorage, `yui_table_page_size:<persist_id>`): the table
+ *          opens at the size the reader chose last time. The same
+ *          `persist_id` goes to both calls: `yui_table_paging()` reads
+ *          the size, `yui_table_wire()` writes it when the reader
+ *          changes it. A table with no `persist_id` remembers nothing.
+ *          A table that pages from the backend, and so does not take
+ *          the standard paging, uses the two halves itself:
+ *          `yui_table_restore_page_size()` and
+ *          `yui_table_keep_page_size()`.
  *
  *          WHY THE PAGINATOR STAYS WHEN EVERYTHING FITS: the footer is
  *          where a reader looks for "how many", and a control that
@@ -50,7 +61,12 @@
  ***********************************************************************/
 import i18next from "i18next";
 
-import {log_warning} from "@yuneta/gobj-js";
+import {
+    log_error,
+    log_warning,
+    kw_get_local_storage_value,
+    kw_set_local_storage_value,
+} from "@yuneta/gobj-js";
 
 import {yui_tabulator_name_filters} from "./yui_tabulator_i18n.js";
 import {yui_table_filter_clear} from "./yui_table_filter_clear.js";
@@ -72,6 +88,12 @@ const CONTROL_FORMATTERS = ["rowSelection", "handle", "responsiveCollapse", "but
 /*  The word of the count of each table, and the number it goes with:
  *  what the ONE language binding of a table changes (bind_count_word).  */
 const count_words = new WeakMap();
+
+/*  Where the rows per page of each table are remembered, in
+ *  localStorage: a fact about THAT browser, like the theme. The
+ *  treedb editor (C_YUI_TREEDB_TOPIC_WITH_FORM) keeps its own key,
+ *  one per topic, since 7.23.51.  */
+const PAGE_SIZE_STORE_PREFIX = "yui_table_page_size:";
 
 
 /***************************************************************
@@ -183,11 +205,104 @@ function rows_counter(page_size, current_row, current_page, total_rows)
 }
 
 /***************************************************************
+ *  A number of rows per page that a table can take: a whole number
+ *  above 0, or `true` (Tabulator's "All").
+ ***************************************************************/
+function is_page_size(size)
+{
+    return size === true || (Number.isInteger(size) && size > 0);
+}
+
+/***************************************************************
+ *  The Tabulator `settings` with the rows per page that the reader
+ *  chose last time for the table `persist_id`.
+ *
+ *  The size is taken only when the selector of the table offers it
+ *  (`paginationSizeSelector`, a list): a size kept from an older
+ *  version of the table opens it at its default, as before anything
+ *  was kept. A table with no list of sizes reads nothing: the reader
+ *  had no way to choose one.
+ *
+ *  The settings are copied, never changed in place. With no
+ *  `persist_id`, or no pagination, they are given back as they are.
+ ***************************************************************/
+function yui_table_restore_page_size(settings, persist_id)
+{
+    if(!persist_id || !settings || !settings.pagination) {
+        return settings;
+    }
+    let sizes = settings.paginationSizeSelector;
+    if(!Array.isArray(sizes)) {
+        return settings;
+    }
+    let key = PAGE_SIZE_STORE_PREFIX + persist_id;
+    let size = kw_get_local_storage_value(key, null, false);
+    if(size === null) {
+        return settings;
+    }
+    if(!is_page_size(size)) {
+        log_warning(`yui_table_restore_page_size(): localStorage key "${key}" ` +
+                    `holds no page size (${JSON.stringify(size)}): the table opens at its default`);
+        return settings;
+    }
+    if(!sizes.includes(size)) {
+        return settings;
+    }
+    return {...settings, paginationSize: size};
+}
+
+/***************************************************************
+ *  Remember the rows per page of the table `persist_id` each time
+ *  the reader changes them. Call it right after `new Tabulator()`.
+ *
+ *  Only a CHOICE is written. Tabulator also sends `pageSizeChanged`
+ *  when it builds the table, with the size the table opens at.
+ *  Written, that one would keep today's default in the browser for
+ *  ever: a later change of the default would never reach anybody who
+ *  had opened the table once. A size the reader picks is written,
+ *  the default included: going back to it is a choice too.
+ ***************************************************************/
+function yui_table_keep_page_size(table, persist_id)
+{
+    if(!persist_id || !table || typeof table.on !== "function") {
+        return;
+    }
+    let key = PAGE_SIZE_STORE_PREFIX + persist_id;
+
+    /*  The options exist as soon as the constructor returns; the table
+     *  is built later. With no size of its own, Tabulator works out
+     *  one from the height, and its first announcement is that one.  */
+    let opening = table.options ? table.options.paginationSize : undefined;
+    let current = is_page_size(opening) ? opening : null;
+
+    table.on("pageSizeChanged", (size) => {
+        if(current === null) {
+            current = size;
+            return;
+        }
+        if(size === current) {
+            return;
+        }
+        if(!is_page_size(size)) {
+            log_error(`yui_table_keep_page_size(): table "${persist_id}": bad page size: ${size}`);
+            return;
+        }
+        current = size;
+        kw_set_local_storage_value(key, size);  // An error is logged by it
+    });
+}
+
+/***************************************************************
  *  The pagination settings of a standard table.
  *
  *  opts:
- *      size    rows per page (default 25)
- *      sizes   what the selector offers (default [25, 50, 100, true])
+ *      size        rows per page (default 25)
+ *      sizes       what the selector offers (default [25, 50, 100, true])
+ *      persist_id  the name under which the table remembers the size
+ *                  the reader chooses (none: it remembers nothing).
+ *                  The same name goes to `yui_table_wire()`, which
+ *                  writes it. Unique in the app: two tables with the
+ *                  same name share the size.
  *
  *  Spread them into the Tabulator settings. Local pagination: the
  *  host gives the table every row (`data` or `setData()`).
@@ -200,13 +315,13 @@ function yui_table_paging(opts)
     if(typeof size === "number" && !sizes.includes(size)) {
         sizes.unshift(size);
     }
-    return {
+    return yui_table_restore_page_size({
         pagination:             true,
         paginationMode:         "local",
         paginationSize:         size,
         paginationSizeSelector: sizes,
         paginationCounter:      rows_counter
-    };
+    }, o.persist_id);
 }
 
 /***************************************************************
@@ -376,14 +491,19 @@ function yui_tree_filter(text_of, child_field)
  *  again on every rebuild of the columns: each one gets its name
  *  ("filter by column") and its ✕ (`yui_table_filter_clear()`).
  *
+ *  With `opts.persist_id` (the name given to `yui_table_paging()`),
+ *  it also remembers the rows per page the reader chooses
+ *  (`yui_table_keep_page_size()`).
+ *
  *  Call it right after `new Tabulator(...)`: the table announces
  *  `tableBuilt` later.
  ***************************************************************/
-function yui_table_wire(table, t)
+function yui_table_wire(table, t, opts)
 {
     if(!table || typeof table.on !== "function") {
         return;
     }
+    let o = opts || {};
     table.on("tableBuilt", () => {
         yui_tabulator_name_filters(table, t);
         yui_table_filter_clear(table);
@@ -391,6 +511,7 @@ function yui_table_wire(table, t)
     table.on("columnsLoaded", () => {
         yui_tabulator_name_filters(table, t);
     });
+    yui_table_keep_page_size(table, o.persist_id);
 }
 
 export {
@@ -402,4 +523,6 @@ export {
     yui_text_filter,
     yui_tree_filter,
     yui_table_wire,
+    yui_table_restore_page_size,
+    yui_table_keep_page_size,
 };
