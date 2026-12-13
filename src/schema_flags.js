@@ -112,6 +112,8 @@ const FLAG_CATALOG = [
     {name: "gbuffer", group: "format", types: ["blob"], desc: "carried as a gbuffer"},
     {name: "table", group: "format", types: ["array", "list", "dict", "object"],
      desc: "drawn as a table"},
+    {name: "version", group: "format", types: ["string"],
+     desc: "a version, sorted part by part (7.32.4 before 7.32.11)"},
 ];
 
 /*  The keys the schema editor hands to t() as data: the name of every
@@ -158,7 +160,8 @@ export const SCHEMA_FLAGS_I18N_KEYS = [
     "binary content",
     "encoded in base64",
     "carried as a gbuffer",
-    "drawn as a table"
+    "drawn as a table",
+    "a version, sorted part by part (7.32.4 before 7.32.11)"
 ];
 
 /*  Flags that decide the SHAPE of the record and cannot both be on the

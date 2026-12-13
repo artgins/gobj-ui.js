@@ -1209,9 +1209,27 @@ url is what gives way, cut with an ellipsis, and the whole value stays in the
 > paths.
 
 **A topic table opens sorted by `id`** (since `7.23.143`): the pkey, ascending
-and natural (`alphanum`, so `d2` comes before `d10`) — normalized records are
-read by their key. Not when the app passes its own `initialSort`, and not with
-`with_remote_paging`, where a sort in the browser would reorder one page.
+and natural, so `d2` comes before `d10`. Normalized records are read by their
+key. Not when the app passes its own `initialSort`, and not with
+`with_remote_paging`, where a sort in the browser reorders only one page. Up to
+`7.33.3` the order was not natural: the id was sorted as text, and `d10` came
+before `d2`. A pkey flagged `rowid` sorts as a number, and one flagged
+`version` as a version.
+
+**A column flagged `version` sorts part by part** (since `7.34.0`), with
+`version_cmp` of gobj-js `7.34.1`: `7.32.4-1` comes before `7.32.11-1`. It is
+text everywhere else: a header filter, an editor in the cell when it is
+`writable`, a text box in the form. Declare it in the treedb schema on a
+`string` column, on a node of SDK `7.34.20` or later (an older SDK refuses the
+flag):
+
+```c
+'version': {
+    'header': 'Version',
+    'type': 'string',
+    'flag': ['persistent', 'version']
+}
+```
 
 `C_YUI_TREEDB_TOPICS` takes **`with_remote_paging`** (off by default) and
 forwards it to every topic table: the table pulls the page it is showing

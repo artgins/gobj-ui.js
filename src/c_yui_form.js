@@ -1134,6 +1134,7 @@ function build_form_field_conf(gobj, field_desc)
 
         case "image":
         case "string":
+        case "version":
             field_conf.tag = 'input';
             field_conf.inputType = 'text';
             break;
@@ -2765,6 +2766,7 @@ function template2columns(gobj, columns, template, sub_elements)
             case "image":
             case "icon":
             case "string":
+            case "version":
                 // field_conf.tag = 'input';
                 // field_conf.inputType = 'text';
                 column.editor = "input";
@@ -3730,6 +3732,7 @@ function treedb_value_2_form_value(gobj, field_desc, value)
         case "icon":
         case "svg":
         case "tel":
+        case "version":
         case "template":
         case "table":
         case "id":
@@ -3881,6 +3884,7 @@ function form_value_2_treedb_value(gobj, field_desc, value)
         case "color":
         case "image":
         case "tel":
+        case "version":
         case "svg":
             break;
         case "template":

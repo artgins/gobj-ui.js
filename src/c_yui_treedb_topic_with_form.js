@@ -59,6 +59,7 @@ import {
     gobj_name,
     gobj_short_name,
     refresh_language,
+    version_cmp,
 } from "@yuneta/gobj-js";
 
 import {
@@ -1294,7 +1295,8 @@ function create_tabulator(gobj)
      */
     const INLINE_EDITABLE = [
         "string", "integer", "real",
-        "email", "url", "tel", "id", "hex", "currency", "percent", "uuid"
+        "email", "url", "tel", "id", "hex", "currency", "percent", "uuid",
+        "version"
     ];
 
     function inline_editor_for(colDef, col, field_desc)
@@ -1347,7 +1349,7 @@ function create_tabulator(gobj)
 
     const FILTERABLE = [
         "string", "integer", "real", "rowid", "uuid", "qualified",
-        "email", "url", "tel", "id", "hex", "currency", "percent"
+        "email", "url", "tel", "id", "hex", "currency", "percent", "version"
     ];
 
     function fkey_matches(term, value)
@@ -1583,6 +1585,11 @@ function create_tabulator(gobj)
                 hozAlign = "right";
                 sorter = "number";
                 break;
+            /*  A version, sorted part by part: as text, "7.32.11-1" lands
+             *  before "7.32.4-1".  */
+            case "version":
+                sorter = version_cmp;
+                break;
         }
 
         let colDef = {
@@ -1787,8 +1794,12 @@ function create_tabulator(gobj)
     let pkey_col = columns.find((c) => c && c.field === pkey);
     if(pkey_col && !tabulator_settings.initialSort &&
             !gobj_read_bool_attr(gobj, "with_remote_paging")) {
-        if(!pkey_col.sorter) {
-            pkey_col.sorter = "alphanum";
+        /*  Only over the default of a text column: a rowid or a version
+         *  keeps the sorter of its type. Up to 7.33.3 this asked for "no
+         *  sorter", which no column has (the default is "string"), so the
+         *  id was always sorted as text and "d10" came before "d2".  */
+        if(pkey_col.sorter === "string") {
+            pkey_col.sorter = natural_sorter;
         }
         tabulator_settings.initialSort = [{column: pkey, dir: "asc"}];
     }
@@ -2143,6 +2154,18 @@ function file_cell_ids(value)
         .flatMap((s) => yui_asset_ids(s));
 }
 
+/************************************************************
+ *  Tabulator sorter of the pkey: natural order, the digits
+ *  read as numbers, so "d2" comes before "d10" and
+ *  "x@7.32.4-1" before "x@7.32.11-1". Not Tabulator's own
+ *  "alphanum": it compares two values that look like numbers
+ *  as decimals, so "1.10" came before "1.9".
+ ************************************************************/
+function natural_sorter(a, b)
+{
+    return String(a ?? "").localeCompare(String(b ?? ""), undefined, {numeric: true});
+}
+
 function file_cell_formatter(cell, formatterParams, onRendered)
 {
     const ids = file_cell_ids(cell.getValue());
@@ -2274,6 +2297,7 @@ function transform__treedb_value_2_table_value(gobj, col, value, row, field)
         case "email":   // string subtype — plain text in the cell
         case "tel":     // string subtype — plain text in the cell
         case "url":     // string subtype — plain text in the cell
+        case "version": // string subtype — plain text in the cell
         case "rowid":       // the record's own key — shown as it comes
         case "qualified":   // idem, the name with its ancestors in front
             break;
@@ -3582,6 +3606,7 @@ function transform__form_value_2_treedb_value(gobj, col, value, operation)
         case "url":
         case "image":
         case "tel":
+        case "version":
             break;
 
         case "integer":

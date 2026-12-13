@@ -5,6 +5,26 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.34.0 (2026-12-13)
+
+The number of SDK 7.34. It needs `@yuneta/gobj-js` ^7.34.1 (peer range raised from
+^7.30.0), for `version_cmp`.
+
+- A column flagged `version` sorts part by part in the treedb table, with `version_cmp`
+  of gobj-js: `7.32.4-1` comes before `7.32.11-1`. As text, a deploy center's packages
+  table put it after. The column has a header filter, an editor in the cell when it is
+  `writable`, and a text box in the form. The schema editor offers the flag in its
+  "format" group, with a new i18n key ("a version, sorted part by part (7.32.4 before
+  7.32.11)"): an app that mounts the schema editor adds it to its locales. The treedb
+  accepts the flag from SDK 7.34.20. Test: `src/treedb_column_sorters.wiring.test.js`.
+- Fixed: a topic table sorts its pkey in natural order, as the README said since
+  7.23.143. The code asked for a column with no sorter, and every column has one (the
+  default is `"string"`), so the id was sorted as text and `d10` came before `d2`. Now a
+  pkey with the default sorter takes a natural one (`localeCompare` with
+  `numeric: true`). It is not Tabulator's `"alphanum"`, which compares `"1.10"` and
+  `"1.9"` as decimals. A pkey flagged `rowid` or `version` keeps the sorter of its type.
+- Dev dependencies: `@yuneta/gobj-js` ^7.34.1.
+
 ## 7.33.3 (2026-12-09)
 
 - The standard table remembers its rows per page, per table and per browser. Give

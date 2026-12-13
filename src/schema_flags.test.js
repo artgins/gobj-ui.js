@@ -45,7 +45,8 @@ describe("the catalogue", () => {
                            "hook", "fkey", "enum", "template", "uuid", "rowid",
                            "qualified", "password", "email", "url", "time", "now",
                            "date", "color", "image", "tel", "table", "id", "currency",
-                           "hex", "binary", "percent", "base64", "coordinates", "gbuffer"]) {
+                           "hex", "binary", "percent", "base64", "coordinates", "gbuffer",
+                           "version"]) {
             expect(names).toContain(flag);
         }
     });
