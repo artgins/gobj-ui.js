@@ -5105,6 +5105,62 @@ Why each point:
   the same button in a different place on each screen width. A row that
   scrolls keeps each button in its place.
 
+### A tab does not repeat its name, and a row of controls stays still
+
+Every view of an app obeys this rule (the user, 2026-12-16).
+
+1. The label of a tab names what the tab shows. The content of the tab
+   does not show that name again as a title. When the name is too long for
+   the label, the `title` of the tab gives the full name.
+2. A row of controls stays in the same place. Its controls do not move
+   when the reader changes tab, and they do not move when the data changes.
+   Tabs of one kind (a tab for each scenario, or for each node) show the
+   same controls in the same order.
+3. Nothing with a width that changes goes before the controls in their
+   row: no name, no count, no state. Such a text goes after the last
+   control, or on a line of its own below the row.
+
+Point 3 is how point 2 holds. A name at the start of the row pushes the
+controls to the right by its own width, so they move each time the reader
+changes to a tab with a longer or a shorter name.
+
+How to write it: the row starts with its controls, and a text that changes
+goes at its end. Here the tab already names the scenario:
+
+```js
+import {yui_toolbar} from "@yuneta/gobj-ui/src/yui_toolbar.js";
+import {text_node} from "@yuneta/gobj-ui/src/yui_text.js";
+
+let $toolbar = yui_toolbar({class: "SCENARIO_TOOLBAR"}, [
+    ["div", {class: "SCENARIO_ACTIONS yui-horizontal-toolbar-section"}, [$start, $stop]],
+    ["span", {class: "SCENARIO_STATE"}, [text_node(state_text)]],
+]);
+```
+
+The same row against the rule. The name is in the tab and again at the start
+of the row, and a long name moves `$start` and `$stop` to the right:
+
+```js
+let $toolbar = yui_toolbar({class: "SCENARIO_TOOLBAR"}, [
+    ["span", {class: "SCENARIO_TITLE"}, [text_node(scenario_name)]],
+    ["div", {class: "SCENARIO_ACTIONS yui-horizontal-toolbar-section"}, [$start, $stop]],
+]);
+```
+
+How to make sure that a view obeys it: open the DEPLOYED page with two tabs
+of one kind whose names have different lengths. Change from one tab to the
+other. Each control stays in the same place, and the name of the tab is not
+a title in its content.
+
+Why each point:
+
+- A title that repeats the label of the tab tells the reader nothing new,
+  and it takes space from the content.
+- The hand and the eye find a control by its place. A control that moved
+  between two tabs is a control that the reader must look for again. Also,
+  a click can hit the control that is now in its old place. A row of
+  controls is the worst place for a move, because the reader acts on it.
+
 ### `index.html`: title, metadata and the Content-Security-Policy
 
 The vite plugin `yunetaHtmlPlugin` (`vite-plugin-yuneta-html.js`) fills

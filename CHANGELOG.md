@@ -5,6 +5,14 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## Unreleased
+
+- New rule in the README ("Conventions" -> *A tab does not repeat its name, and a row
+  of controls stays still*, the user, 2026-12-16). The content of a tab does not show
+  the name of the tab again as a title. The controls of a row do not move when the
+  reader changes tab, so nothing with a width that changes goes before them. No code
+  changes: the rule is for every view of an app.
+
 ## 7.34.0 (2026-12-13)
 
 The number of SDK 7.34. It needs `@yuneta/gobj-js` ^7.34.1 (peer range raised from
