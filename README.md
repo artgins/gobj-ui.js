@@ -4820,6 +4820,49 @@ metadata (`__md_treedb__`).
 
 ## Conventions
 
+### The principles of a view
+
+Each view of an app follows five principles (the user, 2026-12-16). The
+rules of this section are cases of them. When no rule covers a case, the
+principles decide it.
+
+1. The screen has little space for the data. Use it for what the reader
+   needs.
+2. The view is easy to use, and the reader understands it at once, on any
+   device: a phone, a tablet or a desktop.
+3. The view puts the attention of the reader on what is important.
+4. The view is simple. The first level shows no filler (text or controls
+   that the reader does not need now). What is secondary is not visible
+   there.
+5. A link or a button shows the detail, or opens it.
+
+How the principles become rules:
+
+- The content of a tab does not show the name of the tab again as a title
+  (principles 1 and 4). See
+  [A tab does not repeat its name](#a-tab-does-not-repeat-its-name-and-a-row-of-controls-stays-still).
+- A row of controls does not move when the reader changes tab (principle 2).
+  Same section.
+- The toolbar of a table takes one row, and it scrolls sideways on a phone
+  (principles 1 and 2). See
+  [A table](#a-table-a-filter-on-every-column-the-paginator-always-the-toolbar-in-one-row).
+- The explanation of a view is in a popover that an (i) button next to the
+  title opens. It is not on the page at all times (principles 4 and 5).
+- A figure that counts something is a control. A click on it shows what it
+  counts, for example the list of the devices behind "5 / 8" (principle 5).
+
+How to apply them: before a view is done, ask one question for each
+principle.
+
+1. What takes space and tells the reader nothing?
+2. What is not clear at once on a phone?
+3. What takes the attention away from the important data?
+4. What is filler on the first level?
+5. What detail must a click open?
+
+Apply them to a view when you make it, or when you change it for another
+reason. They are not a reason for a pass over every view of an app.
+
 ### The GUI rules a consumer inherits
 
 This library draws for several apps, so its rules are theirs too. The full

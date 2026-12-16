@@ -12,6 +12,11 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   the name of the tab again as a title. The controls of a row do not move when the
   reader changes tab, so nothing with a width that changes goes before them. No code
   changes: the rule is for every view of an app.
+- New in the README: "Conventions" -> *The principles of a view* (the user, 2026-12-16).
+  Five principles that the rules are cases of: use the little space for what the reader
+  needs, easy and clear at once on any device, the attention on what is important, no
+  filler on the first level, and the detail behind a link or a button. When no rule
+  covers a case, they decide it.
 
 ## 7.34.0 (2026-12-13)
 
