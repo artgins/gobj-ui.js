@@ -27,6 +27,10 @@
  *            legend read the same. No value is "–";
  *          - the line nearest to the pointer, in bold.
  *
+ *      Charts that sync their cursors (uPlot's `cursor.sync`) show the
+ *      box only in the chart under the pointer: in the others the cursor
+ *      line moves and the legend reads, as before.
+ *
  *      Where it goes: beside the pointer, below and to the right of it,
  *      and on the other side when it does not fit. It never leaves the
  *      plot. When the lines do not fit in the height of the plot, the
@@ -133,6 +137,11 @@ function yui_uplot_tooltip_rows(u)
     let cursor = u.cursor || {};
     let idx = cursor.idx;
     if(idx === null || idx === undefined || !(cursor.left >= 0) || !(cursor.top >= 0)) {
+        return null;
+    }
+    /*  Moved by another chart (cursor.sync): uPlot leaves no event. The
+     *  box is the pointer's, and the pointer is over the other chart.  */
+    if(cursor.event === null) {
         return null;
     }
     let data = u.data || [];

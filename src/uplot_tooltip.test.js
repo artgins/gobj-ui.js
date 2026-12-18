@@ -99,6 +99,11 @@ describe("what the box shows", () => {
         expect(yui_uplot_tooltip_rows(fake_uplot({idx: 9}))).toBe(null);
     });
 
+    test("nothing in a chart whose cursor another chart moved (cursor.sync)", () => {
+        expect(yui_uplot_tooltip_rows(fake_uplot({event: null}))).toBe(null);
+        expect(yui_uplot_tooltip_rows(fake_uplot({event: {type: "mousemove"}}))).not.toBe(null);
+    });
+
     test("the colour of a line with no width is its points', and a gradient gives currentColor", () => {
         let u = fake_uplot();
         u.series[1].width = 0;

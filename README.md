@@ -4329,8 +4329,10 @@ pointer is in bold. The box goes below and to the right of the pointer, goes to
 the other side when it does not fit, and never goes out of the plot. When the
 rows do not fit in the height of the plot, its last row gives the number of
 rows left out (`+3`). The legend does not change. The mouse goes through the
-box, so a click on the chart stays a click on the chart. `C_YUI_UPLOT` adds the
-box unless its `tooltip` attribute is `false`. A uPlot built by the app adds the
+box, so a click on the chart stays a click on the chart. Charts that sync
+their cursors (uPlot's `cursor.sync`) show the box only in the chart under the
+pointer (7.34.2). `C_YUI_UPLOT` adds the box unless its `tooltip` attribute is
+`false`. A uPlot built by the app adds the
 plugin of `yui_uplot_tooltip.js`:
 
 ```js

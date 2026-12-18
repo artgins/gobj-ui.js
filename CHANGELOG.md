@@ -5,6 +5,17 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.34.2 (2026-12-18)
+
+- The box of the point under the cursor shows only in the chart under the pointer.
+  Charts that sync their cursors (uPlot's `cursor.sync`) move the cursor of each other,
+  and 7.34.1 drew a box in each of them, at a height that came from the other chart. Now
+  the other charts move their cursor line and their legend, as before 7.34.1, and show
+  no box. `C_YUI_UPLOT` does not sync its cursor, so its charts do not change. A uPlot
+  that an app builds with `cursor.sync` and the plugin takes this version. Test:
+  `src/uplot_tooltip.test.js`. Checked in Chromium on two synced charts, also with new
+  data under a mouse that does not move.
+
 ## 7.34.1 (2026-12-18)
 
 - New: the values of the point under the cursor are in a box beside the pointer,
