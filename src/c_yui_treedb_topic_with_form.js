@@ -1172,6 +1172,16 @@ function col_title_formatter(gobj, col)
         if(key) {
             attrs.i18n = /* i18n: data */ key;
         }
+        /*  What the column IS, the `description` of its schema: the title
+         *  of the header, in the app's language when its locale has the
+         *  text as a key, and a dotted underline says there is one. The
+         *  form writes it under the field, where a phone reads it.  */
+        let description = is_string(col.description)? col.description.trim() : "";
+        if(description) {
+            attrs.class = "TOPIC_COL_DESCRIBED yui-col-described";
+            attrs.title = t(/* i18n: data */ description);      // the host's schema
+            attrs["data-i18n-title"] = /* i18n: data */ description;
+        }
         return createElement2(['span', attrs, text_node(text)]);
     };
 }

@@ -214,3 +214,11 @@
     gap: 0.5rem;
     padding: 0.75rem;
 }
+
+/*  A header whose column has a `description` in the schema: the
+ *  description is the header's title (a tooltip), and the dotted
+ *  underline says there is one to read.  */
+.yui-col-described {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+}

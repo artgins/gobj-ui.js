@@ -72,7 +72,8 @@ beforeAll(async () => {
             es: {translation: {
                 "devices.alias": "Alias del equipo",
                 "groups.title":  "Título del grupo",
-                "title":         "Título"
+                "title":         "Título",
+                "The name the device shows. Empty: its id.": "El nombre que muestra el equipo. Vacío: su id."
             }}
         }
     });
@@ -94,14 +95,15 @@ afterEach(async () => {
 });
 
 /*  A form of `topic` with one writable column `col`, built in English.  */
-function build(topic, col)
+function build(topic, col, extra)
 {
     const app = gobj_create_pure_child(`lapp${++seq}`, "C_TEST_LABEL_APP", {}, yuno);
     gobj_start(app);
     const form = gobj_create_pure_child(`lform${seq}`, "C_YUI_FORM", {
         template: [
             {id: "id", header: "id", type: "string", flag: ["persistent", "required"]},
-            {id: col, header: col, type: "string", flag: ["persistent", "writable"]},
+            Object.assign({id: col, header: col, type: "string", flag: ["persistent", "writable"]},
+                extra || {}),
         ],
         topic_name: topic,
         record: {id: "a", [col]: "x"},
@@ -170,5 +172,34 @@ describe("the label of a field changes language by the key that translated it", 
         const {$label} = build("other", "zone");
         expect($label.textContent).toBe("zone");
         expect($label.getAttribute("data-i18n")).toBe("zone");
+    });
+});
+
+describe("the description of a column is a line under its field (7.34.3)", () => {
+    test("written under the field, read with it, and in the app's language", async () => {
+        const {$c, $input} = build("devices", "alias", {description: "The name the device shows. Empty: its id."});
+        const $d = $c.querySelector(".FORM_FIELD_DESCRIPTION");
+        expect(!!$d).toBe(true);
+        expect($d.textContent).toBe("The name the device shows. Empty: its id.");
+        expect($d.getAttribute("data-i18n")).toBe("The name the device shows. Empty: its id.");
+        expect($d.classList.contains("help")).toBe(false);
+        const ids = ($input.getAttribute("aria-describedby") || "").split(/\s+/);
+        expect(ids).toContain($d.id);
+
+        await switch_to_spanish($c);
+        expect(retranslated($d)).toBe("El nombre que muestra el equipo. Vacío: su id.");
+    });
+
+    test("the validation keeps its own line", () => {
+        const {$c, $input} = build("devices", "alias", {description: "The name the device shows. Empty: its id."});
+        const $control = $input.closest(".xcontrol");
+        expect($control.querySelector(".help")).toBeTruthy();
+        expect($control.querySelector(".FORM_FIELD_DESCRIPTION")).toBe(null);
+        expect($control.nextSibling).toBe($c.querySelector(".FORM_FIELD_DESCRIPTION"));
+    });
+
+    test("a column with no description: no line", () => {
+        const {$c} = build("devices", "alias");
+        expect($c.querySelector(".FORM_FIELD_DESCRIPTION")).toBe(null);
     });
 });

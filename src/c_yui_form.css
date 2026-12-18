@@ -107,3 +107,14 @@
     outline: 2px solid var(--bulma-danger, #ff6685);
     outline-offset: -2px;
 }
+
+/*  The `description` of a column of the schema, under its field: the
+ *  size of Bulma's .help line, which stays the validation's. The text
+ *  colour at 85%, not the 75% of .yui-text-quiet: that one gave 4.44:1
+ *  on a light grey card and 4.22 on a lighter dark one; this one 5.05
+ *  and 4.96 (6.13 on white, 6.40 on the dark dialog).  */
+.C_YUI_FORM .yui-form-description {
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+    opacity: 0.85;
+}

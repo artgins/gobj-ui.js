@@ -304,6 +304,8 @@ const es_translation = {
     "type":                               "Tipo",
     "default":                            "Por defecto",
     "description":                        "Descripción",
+    "The name shown for the user.":       "El nombre que se muestra del usuario.",
+    "Age in years.":                      "Edad en años.",
     "publishes":                          "Publica",
     "current state":                      "Estado actual",
     "state with no declared entry":       "Estado sin entrada declarada",

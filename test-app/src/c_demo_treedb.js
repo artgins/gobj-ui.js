@@ -57,9 +57,13 @@ const USERS_DESC = {
         {id: "id",         header: "Id",         type: "string",
          flag: ["persistent", "required"]},
         {id: "name",       header: "Name",       type: "string",
-         flag: ["persistent", "writable"]},
+         flag: ["persistent", "writable"],
+         /*  What the column IS: the title of its header, and a line
+          *  under its field in the form (gobj-ui 7.34.3).  */
+         description: "The name shown for the user."},
         {id: "age",        header: "Age",        type: "integer",
-         flag: ["persistent", "writable"]},
+         flag: ["persistent", "writable"],
+         description: "Age in years."},
         {id: "enabled",    header: "Enabled",    type: "boolean",
          flag: ["persistent", "writable"]},
         {id: "icon",       header: "Icon",       type: "string",

@@ -5,6 +5,25 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.34.3 (2026-12-18)
+
+- New: the `description` of a column of the schema shows in the treedb editor. The
+  table writes it as the title of the header of the column, and a dotted line under
+  the header says that there is one. The form of a record writes it in a line under the
+  field (`FORM_FIELD_DESCRIPTION`), named by the field's `aria-describedby`, so a reader
+  on a phone reads it too. The line is not the field's `.help` line, which stays for the
+  validation, and its text clears 4.5:1 on light and dark backgrounds. A column with no
+  description shows nothing new. Up to 7.34.2 the editor did not show it anywhere,
+  although the schema editor edits it and the treedb stores it.
+- The text of the description is its own i18n key, as the `placeholder` of a column:
+  an app translates it in its locale, and a language change writes it again
+  (`data-i18n`, `data-i18n-title`). There is no new key of the library.
+- A description added to a column of a topic that exists reaches the GUI only after the
+  `topic_version` of the topic goes up, as every change of its columns.
+- The demo's treedb page gives two columns a description, with their Spanish text.
+- Tests: `src/treedb_column_title.wiring.test.js`, `src/form_label_i18n.wiring.test.js`.
+  Checked in Chromium on the demo's treedb page, light at 1300 px and dark at 390 px.
+
 ## 7.34.2 (2026-12-18)
 
 - The box of the point under the cursor shows only in the chart under the pointer.

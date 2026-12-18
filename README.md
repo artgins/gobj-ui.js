@@ -1623,6 +1623,27 @@ way.
 {treedb_name: "treedb_test", topic_name: "roles", record: {id: "x"},  created: false, command: "delete-node"}
 ```
 
+### What a column is: its `description`
+
+A column of the schema can say what it is in its `description` (7.34.3). The
+table writes the description as the title of the header of the column, and a
+dotted line under the header says that there is one to read. The form of a
+record writes it in a line under the field, so a reader on a phone reads it
+too. The line is not the `.help` line of the field, which stays for the
+validation. A column with no description shows nothing new. The schema editor
+already edits the description of a column.
+
+```js
+{id: "node", header: "Node", type: "string", flag: ["persistent", "writable"],
+ description: "The node of the yunos that name none."}
+
+// es locale of the app: the text of the description is its key
+"The node of the yunos that name none.": "El nodo de los yunos que no nombran ninguno.",
+```
+
+A description added to a column of a topic that exists reaches the GUI only
+after the `topic_version` of the topic goes up, as every change of its columns.
+
 ### Read-only treedbs: `readonly`
 
 `C_YUI_TREEDB_TOPICS` and `C_YUI_TREEDB_GRAPH` take a **`readonly`** attr; the

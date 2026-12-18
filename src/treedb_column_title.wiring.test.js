@@ -91,7 +91,8 @@ beforeAll(async () => {
             es: {translation: {
                 "users.alias": "Alias del usuario",
                 "users.title": "Título del usuario", "title": "Título",
-                "email": "Correo"
+                "email": "Correo",
+                "The address the mail is sent to. Empty: none.": "La dirección a la que va el correo. Vacía: ninguna."
             }}
         }
     });
@@ -108,14 +109,14 @@ afterEach(async () => {
 });
 
 /*  The header a column draws, as Tabulator asks its formatter.  */
-function header_of(field)
+function header_of(field, extra)
 {
     const view = gobj_create_service(`title_view${++seq}`, "C_YUI_TREEDB_TOPIC_WITH_FORM", {
         treedb_name: "treedb_test",
         topic_name: "users",
         desc: {id: "users", pkey: "id", cols: [
             {id: "id", header: "Id", type: "string", flag: ["persistent", "required"]},
-            {id: field, header: field, type: "string", flag: ["persistent"]}
+            Object.assign({id: field, header: field, type: "string", flag: ["persistent"]}, extra || {})
         ]}
     }, yuno);
     gobj_start(view);
@@ -151,5 +152,27 @@ describe("the header of a column changes language by the key that translated it"
         const $h = header_of("zone");
         expect($h.textContent).toBe("zone");
         expect($h.getAttribute("data-i18n")).toBe(null);
+    });
+});
+
+describe("the description of a column is the title of its header (7.34.3)", () => {
+    test("a column with a description: its title, the key it changes language by, the underline", async () => {
+        const $h = header_of("email", {description: " The address the mail is sent to. Empty: none. "});
+        expect($h.textContent).toBe("E-mail");
+        expect($h.getAttribute("title")).toBe("The address the mail is sent to. Empty: none.");
+        expect($h.getAttribute("data-i18n-title")).toBe("The address the mail is sent to. Empty: none.");
+        expect($h.classList.contains("TOPIC_COL_DESCRIBED")).toBe(true);
+        await i18next.changeLanguage("es");
+        expect(i18next.t($h.getAttribute("data-i18n-title"))).toBe(
+            "La dirección a la que va el correo. Vacía: ninguna.");
+    });
+
+    test("a column with no description, or an empty one, or not a text: nothing", () => {
+        for(const extra of [{}, {description: ""}, {description: "   "}, {description: 5}]) {
+            const $h = header_of("email", extra);
+            expect($h.getAttribute("title")).toBe(null);
+            expect($h.getAttribute("data-i18n-title")).toBe(null);
+            expect($h.classList.contains("TOPIC_COL_DESCRIBED")).toBe(false);
+        }
     });
 });

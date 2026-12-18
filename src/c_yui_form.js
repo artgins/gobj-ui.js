@@ -981,6 +981,10 @@ function build_html_form(gobj, $form, prefix, template)
             (k) => t(/* i18n: data */ k, {defaultValue: NO_I18N}) !== NO_I18N
         ) || null;
         html_field_conf.placeholder = field_desc.placeholder?t(/* i18n: data */ field_desc.placeholder):'';
+        /*  What the field IS, the `description` of its column: a line
+         *  under the field (a title on hover would not reach a phone).  */
+        html_field_conf.description = (is_object(value) && is_string(value.description))?
+            value.description.trim() : '';
 
         let placeholders = gobj_read_attr(gobj, "placeholders");
         if(placeholders[key]) {
@@ -1443,7 +1447,8 @@ function create_form_field(
         readonly,
         required,
         hidden,
-        default_value
+        default_value,
+        description
     }
 )
 {
@@ -1970,6 +1975,18 @@ function create_form_field(
 
     if($extend) {
         $control.appendChild(createElement2(['p', {class: 'help'}, '']));
+        /*  Not a `.help`: that line is the validation's, and it is cleared
+         *  and written by mark_field_validity(). This one goes after the
+         *  control, out of a control's max-width (the color's).  */
+        if(description) {
+            let $desc = createElement2(
+                ['p', {class: 'FORM_FIELD_DESCRIPTION yui-form-description',
+                        i18n: /* i18n: data */ description},     // the host's schema
+                    text_node(t(/* i18n: data */ description))]
+            );
+            $control.parentNode.insertBefore($desc, $control.nextSibling);
+            describe_by_help($extend, $desc);
+        }
         $extend.field_desc = field_desc;
         $extend.dataset.treedb_name = name;
         $extend.dataset.treedb_prefix = prefix;
