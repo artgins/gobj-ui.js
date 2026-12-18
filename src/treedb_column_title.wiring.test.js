@@ -109,7 +109,7 @@ afterEach(async () => {
 });
 
 /*  The header a column draws, as Tabulator asks its formatter.  */
-function header_of(field, extra)
+function header_of(field, extra, $col_el)
 {
     const view = gobj_create_service(`title_view${++seq}`, "C_YUI_TREEDB_TOPIC_WITH_FORM", {
         treedb_name: "treedb_test",
@@ -122,7 +122,10 @@ function header_of(field, extra)
     gobj_start(view);
     const col = tables[tables.length - 1].options.columns.find((c) => c.field === field);
     expect(typeof col.titleFormatter).toBe("function");
-    return col.titleFormatter({});
+    /*  The cell Tabulator hands a title formatter: getColumn() answers
+     *  the column, whose element is the whole header.  */
+    const cell = $col_el? {getColumn: () => ({getElement: () => $col_el})} : {};
+    return col.titleFormatter(cell);
 }
 
 describe("the header of a column changes language by the key that translated it", () => {
@@ -165,6 +168,18 @@ describe("the description of a column is the title of its header (7.34.3)", () =
         await i18next.changeLanguage("es");
         expect(i18next.t($h.getAttribute("data-i18n-title"))).toBe(
             "La dirección a la que va el correo. Vacía: ninguna.");
+    });
+
+    test("the whole header carries it, not the word alone (7.34.4)", () => {
+        const $col = document.createElement("div");
+        const view = header_of("email", {description: "the address the mail is sent to."}, $col);
+        expect(view.getAttribute("title")).toBe("the address the mail is sent to.");
+        expect($col.getAttribute("title")).toBe("the address the mail is sent to.");
+        expect($col.getAttribute("data-i18n-title")).toBe("the address the mail is sent to.");
+
+        const $plain = document.createElement("div");
+        header_of("email", {}, $plain);
+        expect($plain.getAttribute("title")).toBe(null);
     });
 
     test("a column with no description, or an empty one, or not a text: nothing", () => {

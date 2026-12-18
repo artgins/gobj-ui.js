@@ -1626,19 +1626,27 @@ way.
 ### What a column is: its `description`
 
 A column of the schema can say what it is in its `description` (7.34.3). The
-table writes the description as the title of the header of the column, and a
-dotted line under the header says that there is one to read. The form of a
+table writes the description as the title of the header of the column (of the
+whole header since 7.34.4, not only of its name), and a dotted line under the
+name says that there is one to read. The form of a
 record writes it in a line under the field, so a reader on a phone reads it
 too. The line is not the `.help` line of the field, which stays for the
 validation. A column with no description shows nothing new. The schema editor
 already edits the description of a column.
 
+The text of the description is its i18n key, so write it in lower case, as
+every key: the `validate-locales` of the apps refuses a key with capitals. The
+`en` locale of the app gives it its capitals, and the `es` locale its Spanish
+text. A raw read of the schema (`ycommand ... desc`) shows the lower-case text.
+
 ```js
 {id: "node", header: "Node", type: "string", flag: ["persistent", "writable"],
- description: "The node of the yunos that name none."}
+ description: "the node of the yunos that name none."}
 
-// es locale of the app: the text of the description is its key
-"The node of the yunos that name none.": "El nodo de los yunos que no nombran ninguno.",
+// en locale of the app
+"the node of the yunos that name none.": "The node of the yunos that name none.",
+// es locale of the app
+"the node of the yunos that name none.": "El nodo de los yunos que no nombran ninguno.",
 ```
 
 A description added to a column of a topic that exists reaches the GUI only

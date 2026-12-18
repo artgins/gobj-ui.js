@@ -5,6 +5,17 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.34.4 (2026-12-18)
+
+- Fixed: the whole header of a column carries the title of its `description`, not only
+  its name. Up to 7.34.3 a pointer that rested beside the name, or on the sort arrow,
+  found no title: a user saw no tooltip in Firefox. The filter box of the header keeps
+  its own title. Test: `src/treedb_column_title.wiring.test.js`.
+- Docs: the text of a description is its i18n key, so it is written in lower case, as
+  every key. The `validate-locales` of the apps refuses a key with capitals, and the
+  advice of 7.34.3 (a sentence with capitals as the key) failed it. The `en` locale of
+  the app gives the description its capitals. The demo's schema follows the rule.
+
 ## 7.34.3 (2026-12-18)
 
 - New: the `description` of a column of the schema shows in the treedb editor. The

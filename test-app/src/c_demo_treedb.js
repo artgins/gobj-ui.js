@@ -59,11 +59,13 @@ const USERS_DESC = {
         {id: "name",       header: "Name",       type: "string",
          flag: ["persistent", "writable"],
          /*  What the column IS: the title of its header, and a line
-          *  under its field in the form (gobj-ui 7.34.3).  */
-         description: "The name shown for the user."},
+          *  under its field in the form (gobj-ui 7.34.3). Its text is an
+          *  i18n key, so it is in lower case, as every key: the en
+          *  locale gives it its capitals.  */
+         description: "the name shown for the user."},
         {id: "age",        header: "Age",        type: "integer",
          flag: ["persistent", "writable"],
-         description: "Age in years."},
+         description: "age in years."},
         {id: "enabled",    header: "Enabled",    type: "boolean",
          flag: ["persistent", "writable"]},
         {id: "icon",       header: "Icon",       type: "string",

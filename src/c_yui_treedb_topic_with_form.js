@@ -1181,6 +1181,14 @@ function col_title_formatter(gobj, col)
             attrs.class = "TOPIC_COL_DESCRIBED yui-col-described";
             attrs.title = t(/* i18n: data */ description);      // the host's schema
             attrs["data-i18n-title"] = /* i18n: data */ description;
+            /*  And the whole header, not the word alone: up to 7.34.3 a
+             *  pointer that rested beside the name, or on the sort arrow,
+             *  found no title. The filter box keeps its own.  */
+            let $col = (cell && typeof cell.getColumn === "function")? cell.getColumn().getElement() : null;
+            if($col) {
+                $col.setAttribute("title", attrs.title);
+                $col.setAttribute("data-i18n-title", /* i18n: data */ description);
+            }
         }
         return createElement2(['span', attrs, text_node(text)]);
     };
