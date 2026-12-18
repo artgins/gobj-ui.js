@@ -5,6 +5,33 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.34.5 (2026-12-18)
+
+- Fixed: the box of the point under the cursor hides while a button of the mouse
+  is pressed. A drag selects a span to zoom, and up to 7.34.4 the box covered the
+  selection where it grows, so the reader did not see where to release. The box
+  shows again when the button is released. Test: `src/uplot_frame.test.js`.
+- New: the frame of every chart, `yui_uplot_frame.js`. It puts a head over the
+  plot: the title (an i18n key), the unit, and a button of the series that opens
+  or folds the legend of uPlot. The legend is folded at first. The box beside the
+  pointer shows only while the legend is folded, so the values are in one place at
+  a time. With `persist_id`, the browser remembers the choice for each chart
+  (localStorage, `yui_uplot_series_open:<persist_id>`). A click on the button is
+  `EV_TOGGLE_SERIES {chart}` to the gobj of the frame. The logical classes are
+  `UPLOT_CHART`, `UPLOT_CHART_HEAD`, `UPLOT_CHART_TITLE`, `UPLOT_CHART_NAME`,
+  `UPLOT_CHART_UNIT`, `UPLOT_SERIES_TOGGLE` and `UPLOT_CHART_PLOT`.
+- New: `C_YUI_UPLOT` takes a frame in its attribute `frame`. It puts the frame in
+  its `$container`, draws uPlot in the plot of the frame, and handles
+  `EV_TOGGLE_SERIES` itself. A chart with no frame does not change.
+- New: `yui_uplot_tooltip({shown})`. The function `shown(u)` is asked each time the
+  box is drawn, and `false` means no box. The frame uses it.
+- An app that uses the frame needs two keys of the library in its locales: `series`
+  and `show or hide the series under the chart`. `C_YUI_UPLOT` does not import the
+  frame, so an app that does not use it needs no new key.
+- The demo's chart wears the frame. Checked in Chromium on the demo: the box hides
+  during a drag, the open legend hides the box, the choice stays after a reload, and
+  the head fits at 390 px.
+
 ## 7.34.4 (2026-12-18)
 
 - Fixed: the whole header of a column carries the title of its `description`, not only

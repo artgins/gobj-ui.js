@@ -4372,6 +4372,75 @@ new uPlot({..., plugins: [yui_uplot_tooltip()]}, data, $el);
 gobj_create_pure_child("chart", "C_YUI_UPLOT", {tooltip: false}, gobj);   // no box
 ```
 
+The box hides while a button of the mouse is pressed (7.34.5). A drag selects a
+span to zoom, and the box covered the selection where it grows. The box shows
+again when the button is released.
+
+### Charts — the frame of every chart
+
+Every chart wears the same frame (`yui_uplot_frame.js`, 7.34.5): a head over
+the plot. The head holds the title, the unit and the button of the series. The
+button opens or folds the legend of uPlot, and the legend is folded at first.
+The values of the point under the cursor are in one place at a time: in the
+legend when it is open, and in the box beside the pointer when it is folded.
+So a reader who wants to drag a span with nothing over the plot opens the
+legend.
+
+| Logical class | What it is |
+|---|---|
+| `UPLOT_CHART` | The chart. It has the class `is-series-open` while the legend is open. |
+| `UPLOT_CHART_HEAD` | The head: one line. |
+| `UPLOT_CHART_TITLE` | The title, `UPLOT_CHART_NAME`, and the unit, `UPLOT_CHART_UNIT`. It is cut with "…" on a narrow chart, and its `title` gives the whole name. |
+| `UPLOT_SERIES_TOGGLE` | The button: the word "series", the number of series and a chevron. A chart narrower than 16rem drops the word. |
+| `UPLOT_CHART_PLOT` | Where uPlot draws. |
+
+With `persist_id`, the browser remembers the legend open or folded for that
+chart (localStorage, `yui_uplot_series_open:<persist_id>`). Only a choice of
+the reader is written. A chart that the reader never toggled follows the
+default.
+
+A click on the button is the event `EV_TOGGLE_SERIES {chart: <name>}` to the
+gobj of the frame, and the action of the event calls `frame.toggle()`.
+`C_YUI_UPLOT` takes the frame in its attribute `frame`, puts it in its
+`$container`, and handles the event itself:
+
+```js
+import {yui_uplot_frame} from "@yuneta/gobj-ui/src/yui_uplot_frame.js";
+
+gobj_create_pure_child("rate", "C_YUI_UPLOT", {
+    $container: $box,
+    frame: yui_uplot_frame({
+        title:      "records by second",   // an i18n key, or none
+        unit:       "kWh",                 // a symbol, not translated, or none
+        persist_id: "scenario-rate",       // none: the browser remembers nothing
+    }),
+}, gobj);
+```
+
+An app that makes its own uPlot gives the frame its gobj and a name. It puts
+the frame in the page, gives uPlot the plot of the frame and the plugin of the
+frame, and declares the event in its FSM. The plugin is the box (with the
+legend folded) and the count of the series on the button.
+
+```js
+let frame = yui_uplot_frame({gobj, name: "day", title: "consumption by day",
+                             unit: "kWh", persist_id: "consumption-day"});
+$parent.appendChild(frame.$chart);
+new uPlot({..., plugins: [frame.plugin()]}, data, frame.$plot);
+
+// FSM: ["EV_TOGGLE_SERIES", ac_toggle_series, null]
+function ac_toggle_series(gobj, event, kw, src)
+{
+    gobj.priv.frames[kw.chart].toggle();
+    return 0;
+}
+```
+
+`frame.plugin({tooltip: false})` gives the count without the box. The title
+is a key that `validate-locales` reads at the call of `yui_uplot_frame()`. An
+app that uses the frame needs two keys of the library in its locales:
+`series` and `show or hide the series under the chart`.
+
 ### `C_YUI_FORM` — what closing it asks about
 
 `changes` says the form is not what is stored: the reader changed it, or the

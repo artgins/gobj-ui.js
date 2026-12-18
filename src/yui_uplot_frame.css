@@ -1,0 +1,80 @@
+/***********************************************************************
+ *          yui_uplot_frame.css
+ *
+ *      The frame of a chart (yui_uplot_frame.js): the head over the
+ *      plot, and the legend of uPlot folded until it is asked for.
+ *
+ *          Copyright (c) 2026, ArtGins.
+ *          All Rights Reserved.
+ ***********************************************************************/
+
+.UPLOT_CHART {
+    min-width: 0;
+}
+
+/*  One line: the title at the left, the button of the series at the
+ *  right. The head asks its own width, so a narrow chart drops the word
+ *  "series" from its button  */
+.UPLOT_CHART_HEAD {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+    container-type: inline-size;
+}
+
+/*  One line, cut with "…" when the chart is narrow: the whole name is
+ *  in its title. So every head has the same height  */
+.UPLOT_CHART_HEAD .UPLOT_CHART_TITLE {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.UPLOT_CHART_HEAD .UPLOT_CHART_UNIT {
+    margin-left: 0.35em;
+    font-weight: 400;
+}
+
+.UPLOT_CHART_HEAD .UPLOT_SERIES_TOGGLE.button {
+    flex: none;
+    margin-left: auto;
+    height: 1.5rem;
+    padding: 0 0.4rem;
+    font-size: 0.75rem;
+}
+
+.UPLOT_CHART_HEAD .UPLOT_SERIES_COUNT.tag {
+    margin-left: 0.35rem;
+    height: 1.1rem;
+    font-size: 0.6875rem;
+}
+
+@container (max-width: 16rem) {
+    .UPLOT_CHART_HEAD .UPLOT_SERIES_WORD {
+        display: none;
+    }
+    .UPLOT_CHART_HEAD .UPLOT_SERIES_COUNT.tag {
+        margin-left: 0;
+    }
+}
+
+/*  The legend of uPlot: folded until it is asked for, and when it is
+ *  open it scrolls in its own box instead of pushing the page down  */
+.UPLOT_CHART:not(.is-series-open) .u-legend {
+    display: none;
+}
+
+.UPLOT_CHART .u-legend {
+    margin-top: 0.25rem;
+    max-height: 10rem;
+    overflow-y: auto;
+    font-size: 0.75rem;
+    text-align: left;
+}

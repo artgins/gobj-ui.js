@@ -162,6 +162,8 @@ export const I18N_KEY_FUNCTIONS = Object.freeze([
     {module: "yui_gclass_view.js", name: "open_gclass_view", exported: true, keys: ["1"]},
     /*  yui_gobj_tree_view.js -- the window's title is a key  */
     {module: "yui_gobj_tree_view.js", name: "open_gobj_tree_view", exported: true, keys: ["1.title"]},
+    /*  yui_uplot_frame.js -- the title of a chart is a key  */
+    {module: "yui_uplot_frame.js", name: "yui_uplot_frame", exported: true, keys: ["0.title"]},
     /*  g6_canvas_tab_order.js -- the name of a graph's main canvas, the
      *  one control of the graph in the Tab order  */
     {module: "g6_canvas_tab_order.js", name: "set_canvas_tab_order", exported: true, keys: ["2"]},

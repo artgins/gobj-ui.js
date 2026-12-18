@@ -31,6 +31,17 @@
  *      box only in the chart under the pointer: in the others the cursor
  *      line moves and the legend reads, as before.
  *
+ *      No box while a button of the mouse is pressed (7.34.5): a drag
+ *      selects a span to zoom, and the box was over the selection, just
+ *      where it grows. It shows again when the button is released.
+ *
+ *      The option `shown` is a function (u) -> boolean asked each time
+ *      the box is drawn: false, no box. The frame of a chart
+ *      (yui_uplot_frame.js) gives one that is false while the legend is
+ *      open, so the values are in one place at a time:
+ *
+ *          yui_uplot_tooltip({shown: (u) => !legend_open})
+ *
  *      Where it goes: beside the pointer, below and to the right of it,
  *      and on the other side when it does not fit. It never leaves the
  *      plot. When the lines do not fit in the height of the plot, the
@@ -142,6 +153,10 @@ function yui_uplot_tooltip_rows(u)
     /*  Moved by another chart (cursor.sync): uPlot leaves no event. The
      *  box is the pointer's, and the pointer is over the other chart.  */
     if(cursor.event === null) {
+        return null;
+    }
+    /*  A button pressed: a drag that selects a span to zoom  */
+    if(cursor.event && cursor.event.buttons) {
         return null;
     }
     let data = u.data || [];
@@ -351,13 +366,13 @@ function area_of(u)
 /************************************************************
  *  uPlot's cursor moved, or the data under it changed.
  ************************************************************/
-function update_box(u)
+function update_box(u, shown)
 {
     if(!u.over) {
         return;
     }
     let box = box_of(u);
-    let what = yui_uplot_tooltip_rows(u);
+    let what = (shown && !shown(u))? null : yui_uplot_tooltip_rows(u);
     if(!what || !what.rows.length) {
         box.style.display = "none";
         return;
@@ -396,14 +411,19 @@ function update_box(u)
 
 /************************************************************
  *  The plugin.
+ *
+ *      opts: {
+ *          shown   optional, (u) -> boolean: false, no box
+ *      }
  ************************************************************/
-function yui_uplot_tooltip()
+function yui_uplot_tooltip(opts)
 {
+    let shown = (opts && typeof opts.shown === "function")? opts.shown : null;
     return {
         hooks: {
             setCursor: [
                 function(u) {
-                    update_box(u);
+                    update_box(u, shown);
                 }
             ],
             destroy: [

@@ -24,6 +24,8 @@ import {
     gobj_stop_children,
 } from "@yuneta/gobj-js";
 
+import {yui_uplot_frame} from "@yuneta/gobj-ui/src/yui_uplot_frame.js";
+
 import {lead_block} from "./demo_lead.js";
 
 import {t} from "i18next";
@@ -105,10 +107,16 @@ function mt_start(gobj)
     let $chartEl = createElement2(["div", {class: "DEMO_CHART_EL", style: "width:100%;"}]);
     $holder.appendChild($chartEl);
 
+    /*  The frame of every chart: the title, the button of the series
+     *  (the legend, folded at first and remembered by the browser), and
+     *  the box beside the pointer while the legend is folded  */
     let chart = gobj_create_pure_child(
         "demo_uplot",
         "C_YUI_UPLOT",
-        {$container: $chartEl, width: 720, height: 320, tm: "tm", title: ""},
+        {
+            $container: $chartEl, width: 720, height: 320, tm: "tm",
+            frame: yui_uplot_frame({title: "temperature and humidity", persist_id: "demo-chart"}),
+        },
         gobj
     );
     priv.chart = chart;

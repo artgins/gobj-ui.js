@@ -13,6 +13,22 @@
  *          7.34.1). The attribute `tooltip` turns it off; the legend
  *          stays as it is.
  *
+ *          With the attribute `frame` (7.34.5) the chart wears the frame
+ *          of every chart (yui_uplot_frame.js): its head -- the title,
+ *          the unit, the button of its series -- over the plot, the
+ *          legend folded until it is asked for, and the box beside the
+ *          pointer only while the legend is folded. The frame goes into
+ *          `$container`, and the button's EV_TOGGLE_SERIES comes to this
+ *          gobj:
+ *
+ *              gobj_create_pure_child("rate", "C_YUI_UPLOT", {
+ *                  $container: $box,
+ *                  frame: yui_uplot_frame({
+ *                      title: "records by second",     // a key
+ *                      persist_id: "scenario-rate",
+ *                  }),
+ *              }, gobj);
+ *
  *          Copyright (c) 2025-2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
@@ -74,6 +90,8 @@ SDATA(data_type_t.DTP_JSON,     "colors",           0,  YUI_UPLOT_PALETTE,
     "Series colours, in order. The default palette clears 3:1 on both schemes and opens with the colour-blind-safe pair (blue, orange)"),
 SDATA(data_type_t.DTP_BOOLEAN,  "tooltip",          0,  true,
     "The values of the point under the cursor in a box beside the pointer, over the chart. The legend stays as it is"),
+SDATA(data_type_t.DTP_POINTER,  "frame",            0,  null,
+    "The frame of the chart (yui_uplot_frame()): its head over the plot, the legend folded until asked for"),
 SDATA(data_type_t.DTP_POINTER,  "$container",       0,  null,   "HTML container for the chart"),
 SDATA(data_type_t.DTP_BOOLEAN,  "own_container",    0,  false,  "If true, container is gobj-managed"),
 SDATA(data_type_t.DTP_POINTER,  "uplot",            0,  null,   "uPlot instance"),
@@ -185,6 +203,7 @@ function build_ui(gobj)
     /*----------------------------------------------*
      *  Layout Schema
      *----------------------------------------------*/
+    let frame = gobj_read_attr(gobj, "frame");
     let $container = gobj_read_attr(gobj, "$container");
     if(!$container) {
         $container = createElement2(
@@ -199,20 +218,31 @@ function build_ui(gobj)
         gobj_write_bool_attr(gobj, "own_container", true);
     }
 
+    /*  The chart in its frame: the head over the plot  */
+    let $plot = $container;
+    let plugins = gobj_read_bool_attr(gobj, "tooltip")? [yui_uplot_tooltip()] : [];
+    if(frame) {
+        frame.bind(gobj, gobj_short_name(gobj));
+        $container.appendChild(frame.$chart);
+        $plot = frame.$plot;
+        plugins = [frame.plugin({tooltip: gobj_read_bool_attr(gobj, "tooltip")})];
+    }
+
     let uPlot_options = {
-        title: gobj_read_attr(gobj, "title"),
+        /*  A frame has its own title, in its head  */
+        title: frame? "" : gobj_read_attr(gobj, "title"),
         width: gobj_read_attr(gobj, "width"),
         height: gobj_read_attr(gobj, "height"),
         series: gobj_read_attr(gobj, "series"),
         axes: yui_uplot_axes(gobj_read_attr(gobj, "axes")),
         scales: gobj_read_attr(gobj, "scales"),
         fmtDate: yui_uplot_fmt_date(() => i18next.language),
-        plugins: gobj_read_bool_attr(gobj, "tooltip")? [yui_uplot_tooltip()] : [],
+        plugins: plugins,
     };
     let uplot = new uPlot(
         uPlot_options,
         gobj_read_attr(gobj, "data"),
-        $container
+        $plot
     );
     gobj_write_attr(gobj, "uplot", uplot);
 
@@ -222,7 +252,7 @@ function build_ui(gobj)
      *  stays the configured value. */
     let fixed_height = gobj_read_attr(gobj, "height");
     function fit_to_container() {
-        let w = $container.clientWidth;
+        let w = $plot.clientWidth;
         if(w > 0) {
             uplot.setSize({width: w, height: fixed_height});
         }
@@ -245,6 +275,11 @@ function destroy_ui(gobj)
     if(gobj.priv.resize_observer) {
         gobj.priv.resize_observer.disconnect();
         gobj.priv.resize_observer = null;
+    }
+    /*  The frame it put in the container goes with it  */
+    let frame = gobj_read_attr(gobj, "frame");
+    if(frame && frame.$chart && frame.$chart.parentNode) {
+        frame.$chart.parentNode.removeChild(frame.$chart);
     }
     if(gobj_read_bool_attr(gobj, "own_container")) {
         let $container = gobj_read_attr(gobj, "$container");
@@ -572,6 +607,22 @@ function ac_language_changed(gobj, event, kw, src)
 }
 
 /******************************************************
+ *   The button of the series of the frame: the legend
+ *   open, or folded (and the box beside the pointer with
+ *   it, folded).
+ ******************************************************/
+function ac_toggle_series(gobj, event, kw, src)
+{
+    let frame = gobj_read_attr(gobj, "frame");
+    if(!frame) {
+        log_error(`${gobj_short_name(gobj)}: ${event} to a chart with no frame`);
+        return -1;
+    }
+    frame.toggle();
+    return 0;
+}
+
+/******************************************************
  *
  ******************************************************/
 function ac_del_serie(gobj, event, kw, src)
@@ -646,6 +697,7 @@ function create_gclass(gclass_name)
             ["EV_ADD_SERIE",            ac_add_serie,           null],
             ["EV_DEL_SERIE",            ac_del_serie,           null],
             ["EV_CLEAR",                ac_clear,               null],
+            ["EV_TOGGLE_SERIES",        ac_toggle_series,       null],
             ["EV_THEME",                ac_theme,               null],
             ["EV_LANGUAGE_CHANGED",     ac_language_changed,    null]
         ]]
@@ -660,6 +712,7 @@ function create_gclass(gclass_name)
         ["EV_ADD_SERIE",            0],
         ["EV_DEL_SERIE",            0],
         ["EV_CLEAR",                0],
+        ["EV_TOGGLE_SERIES",        0],
         ["EV_THEME",                0],
         ["EV_LANGUAGE_CHANGED",     0]
     ];
