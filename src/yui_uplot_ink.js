@@ -32,6 +32,9 @@
  *      (yui_uplot_axis_size, 7.28.1): uPlot's fixed 50px cut every
  *      value past five digits.
  *
+ *      The box of the point under the cursor takes its ink from
+ *      yui_uplot_tooltip_ink (7.34.1).
+ *
  *      The palette is six colours that clear 3:1 on BOTH grounds
  *      (worst 3.39 on white, 3.71 on near-black), ordered so the first
  *      two are the pair that survives colour blindness -- blue and
@@ -56,6 +59,32 @@ function yui_uplot_axis_ink()
 function yui_uplot_grid_ink()
 {
     return yui_is_dark()? "rgba(199,205,216,0.16)" : "rgba(46,51,61,0.12)";
+}
+
+/************************************************************
+ *  The ink of the box of the point under the cursor
+ *  (yui_uplot_tooltip.js). Its text and its head clear 4.5:1
+ *  on its background, on both schemes: 12.67 and 6.83 on
+ *  white, 12.01 and 6.78 on #232a33.
+ ************************************************************/
+function yui_uplot_tooltip_ink()
+{
+    if(yui_is_dark()) {
+        return {
+            background: "#232a33",
+            text: "#e8eaed",
+            muted: "#aab2bf",
+            border: "rgba(232,234,237,0.25)",
+            shadow: "0 2px 8px rgba(0,0,0,0.5)",
+        };
+    }
+    return {
+        background: "#ffffff",
+        text: "#2e333d",
+        muted: "#555b66",
+        border: "rgba(46,51,61,0.25)",
+        shadow: "0 2px 8px rgba(0,0,0,0.18)",
+    };
 }
 
 const YUI_UPLOT_PALETTE = [
@@ -128,5 +157,6 @@ export {
     yui_uplot_axis_size,
     yui_uplot_axis_ink,
     yui_uplot_grid_ink,
+    yui_uplot_tooltip_ink,
     YUI_UPLOT_PALETTE,
 };

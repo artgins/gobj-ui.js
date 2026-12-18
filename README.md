@@ -4319,6 +4319,28 @@ new uPlot({..., fmtDate: yui_uplot_fmt_date(() => i18next.language)}, data, $el)
 
 An axis whose host gives its own `values` writes them as the host says.
 
+The values of the point under the cursor are also in a box beside the pointer,
+over the chart (7.34.1). Up to 7.34.0 they were only in the legend, under the
+chart. The box shows the X value, then a row for each series that the legend
+shows: its color, its label and its value. The box writes a value with the
+`value` function of the series, as the legend does, so a unit or a `%` shows in
+both. A point with no value shows `–`. The row of the series nearest to the
+pointer is in bold. The box goes below and to the right of the pointer, goes to
+the other side when it does not fit, and never goes out of the plot. When the
+rows do not fit in the height of the plot, its last row gives the number of
+rows left out (`+3`). The legend does not change. The mouse goes through the
+box, so a click on the chart stays a click on the chart. `C_YUI_UPLOT` adds the
+box unless its `tooltip` attribute is `false`. A uPlot built by the app adds the
+plugin of `yui_uplot_tooltip.js`:
+
+```js
+import {yui_uplot_tooltip} from "@yuneta/gobj-ui/src/yui_uplot_tooltip.js";
+
+new uPlot({..., plugins: [yui_uplot_tooltip()]}, data, $el);
+
+gobj_create_pure_child("chart", "C_YUI_UPLOT", {tooltip: false}, gobj);   // no box
+```
+
 ### `C_YUI_FORM` — what closing it asks about
 
 `changes` says the form is not what is stored: the reader changed it, or the

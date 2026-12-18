@@ -5,8 +5,27 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased
+## 7.34.1 (2026-12-18)
 
+- New: the values of the point under the cursor are in a box beside the pointer,
+  over the chart (`src/yui_uplot_tooltip.js`, a uPlot plugin). Up to 7.34.0 they were
+  only in the legend, under the chart. The box shows the X value, then a row for each
+  series that the legend shows: its color, its label and its value. The box writes a
+  value with the `value` function of the series, as the legend does, so a unit or a `%`
+  shows in both. A point with no value shows `–`. The row of the series nearest to the
+  pointer is in bold. The box goes beside the pointer, goes to the other side when it
+  does not fit, and never goes out of the plot. When the rows do not fit in the height
+  of the plot, its last row gives the number of rows left out (`+3`). The mouse goes
+  through the box. Its ink is the theme's (`yui_uplot_tooltip_ink()`, new in
+  `yui_uplot_ink.js`), and its text clears 4.5:1 on both schemes.
+- `C_YUI_UPLOT` adds the box by default, because the user asked for it in every SPA:
+  an app that draws its charts with `C_YUI_UPLOT` shows the box when it takes this
+  version. The new attribute `tooltip: false` turns it off. The legend does not change.
+  An app that builds a uPlot of its own adds `plugins: [yui_uplot_tooltip()]`. There is
+  no new i18n key and no new CSS file.
+- Test: `src/uplot_tooltip.test.js`. Checked in Chromium on the chart of the demo
+  (light and dark, at the edges of the plot) and on a chart of 15 series in a plot
+  133 px high.
 - New rule in the README ("Conventions" -> *A tab does not repeat its name, and a row
   of controls stays still*, the user, 2026-12-16). The content of a tab does not show
   the name of the tab again as a title. The controls of a row do not move when the

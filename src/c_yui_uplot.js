@@ -8,6 +8,11 @@
  *          (yui_uplot_time.js), and is written again on the shell's
  *          EV_LANGUAGE_CHANGED.
  *
+ *          The values of the point under the cursor are also in a box
+ *          beside the pointer, over the chart (yui_uplot_tooltip.js,
+ *          7.34.1). The attribute `tooltip` turns it off; the legend
+ *          stays as it is.
+ *
  *          Copyright (c) 2025-2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
@@ -42,6 +47,7 @@ import {yui_watch_theme} from "./yui_theme.js";
  *  series, on both schemes: see yui_uplot_ink.js.  */
 import {yui_uplot_axes, YUI_UPLOT_PALETTE} from "./yui_uplot_ink.js";
 import {yui_uplot_fmt_date} from "./yui_uplot_time.js";
+import {yui_uplot_tooltip} from "./yui_uplot_tooltip.js";
 import {yui_shell_of} from "./c_yui_shell.js";
 import i18next from "i18next";
 
@@ -66,6 +72,8 @@ SDATA(data_type_t.DTP_JSON,     "scales",           0,  {},     "Chart scales"),
 SDATA(data_type_t.DTP_JSON,     "data",             0,  [[]],   "Chart data"),
 SDATA(data_type_t.DTP_JSON,     "colors",           0,  YUI_UPLOT_PALETTE,
     "Series colours, in order. The default palette clears 3:1 on both schemes and opens with the colour-blind-safe pair (blue, orange)"),
+SDATA(data_type_t.DTP_BOOLEAN,  "tooltip",          0,  true,
+    "The values of the point under the cursor in a box beside the pointer, over the chart. The legend stays as it is"),
 SDATA(data_type_t.DTP_POINTER,  "$container",       0,  null,   "HTML container for the chart"),
 SDATA(data_type_t.DTP_BOOLEAN,  "own_container",    0,  false,  "If true, container is gobj-managed"),
 SDATA(data_type_t.DTP_POINTER,  "uplot",            0,  null,   "uPlot instance"),
@@ -199,6 +207,7 @@ function build_ui(gobj)
         axes: yui_uplot_axes(gobj_read_attr(gobj, "axes")),
         scales: gobj_read_attr(gobj, "scales"),
         fmtDate: yui_uplot_fmt_date(() => i18next.language),
+        plugins: gobj_read_bool_attr(gobj, "tooltip")? [yui_uplot_tooltip()] : [],
     };
     let uplot = new uPlot(
         uPlot_options,
