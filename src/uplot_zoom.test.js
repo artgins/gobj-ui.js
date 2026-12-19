@@ -308,6 +308,119 @@ describe("yui_uplot_zoom(): the fingers", () => {
     });
 });
 
+describe("yui_uplot_zoom(): a tap shows the values of the point", () => {
+
+    /*  What a browser sends after a tap: the touch, then a mouse to the
+     *  point, then the mouse away  */
+    function tap_and_mouse(u, x, at, leave_at)
+    {
+        touch_event(u, "touchstart", [x], [x], at);
+        touch_event(u, "touchend", [], [x], at + 60);
+        const rect = u.over.getBoundingClientRect();
+        for(const type of ["mouseenter", "mousemove"]) {
+            const ev = new MouseEvent(type, {clientX: rect.left + x, clientY: rect.top + 50});
+            Object.defineProperty(ev, "timeStamp", {value: at + 70});
+            u.over.dispatchEvent(ev);
+        }
+        const leave = new MouseEvent("mouseleave", {clientX: rect.left + x, clientY: rect.top + 50});
+        Object.defineProperty(leave, "timeStamp", {value: leave_at});
+        u.over.dispatchEvent(leave);
+    }
+
+    test("without the plugin uPlot hides them with the mouseleave that follows the tap", async () => {
+        const $el = document.createElement("div");
+        document.body.appendChild($el);
+        const u = new uPlot({width: 400, height: 200, series: [{}, {label: "a"}]}, columns(360), $el);
+        await drawn();
+        tap_and_mouse(u, plot_width(u) * 0.5, 1000, 1080);
+        await drawn();
+        expect(u.cursor.left).toBeLessThan(0);
+        u.destroy();
+    });
+
+    test("with the plugin they stay, move with the next tap, and go with a mouseleave later", async () => {
+        const u = chart_with_window();
+        await drawn();
+        const w = plot_width(u);
+        tap_and_mouse(u, w * 0.5, 1000, 1080);
+        await drawn();
+        expect(Math.round(u.cursor.left)).toBe(Math.round(w * 0.5));
+        expect(u.cursor.idx).not.toBe(null);
+
+        tap_and_mouse(u, w * 0.25, 3000, 3080);
+        await drawn();
+        expect(Math.round(u.cursor.left)).toBe(Math.round(w * 0.25));
+
+        /*  A tap off the chart, seconds later: the mouse leaves it  */
+        const leave = new MouseEvent("mouseleave", {clientX: 0, clientY: 0});
+        Object.defineProperty(leave, "timeStamp", {value: 9000});
+        u.over.dispatchEvent(leave);
+        await drawn();
+        expect(u.cursor.left).toBeLessThan(0);
+
+        /*  A mouse that leaves with no tap before is uPlot's, as always  */
+        const rect = u.over.getBoundingClientRect();
+        const move = new MouseEvent("mousemove", {clientX: rect.left + w * 0.5, clientY: rect.top + 50});
+        Object.defineProperty(move, "timeStamp", {value: 20000});
+        u.over.dispatchEvent(move);
+        const away = new MouseEvent("mouseleave", {clientX: 0, clientY: 0});
+        Object.defineProperty(away, "timeStamp", {value: 20010});
+        u.over.dispatchEvent(away);
+        await drawn();
+        expect(u.cursor.left).toBeLessThan(0);
+        u.destroy();
+    });
+
+    test("a touch off the chart takes them away: the browser sends no mouseleave then", async () => {
+        const u = chart_with_window();
+        await drawn();
+        tap_and_mouse(u, plot_width(u) * 0.5, 1000, 1080);
+        await drawn();
+        expect(u.cursor.left).toBeGreaterThanOrEqual(0);
+
+        /*  A touch on the chart keeps them  */
+        touch_event(u, "touchstart", [plot_width(u) * 0.5, plot_width(u) * 0.6]);
+        touch_event(u, "touchend", [], [plot_width(u) * 0.5, plot_width(u) * 0.6]);
+        await drawn();
+        expect(u.cursor.left).toBeGreaterThanOrEqual(0);
+
+        const $elsewhere = document.createElement("p");
+        document.body.appendChild($elsewhere);
+        const ev = new Event("touchstart", {bubbles: true});
+        Object.defineProperty(ev, "touches", {value: [{clientX: 1, clientY: 1}]});
+        $elsewhere.dispatchEvent(ev);
+        await drawn();
+        expect(u.cursor.left).toBeLessThan(0);
+        u.destroy();
+    });
+
+    test("a mouseleave the app binds is kept, and skipped after a tap the same way", async () => {
+        const $el = document.createElement("div");
+        document.body.appendChild($el);
+        let calls = 0;
+        const u = new uPlot({
+            width: 400, height: 200, series: [{}, {label: "a"}],
+            cursor: {bind: {mouseleave: (self, targ, handler) => (e) => {
+                calls++;
+                handler(e);
+            }}},
+            plugins: [yui_uplot_zoom()],
+        }, columns(360), $el);
+        await drawn();
+        tap_and_mouse(u, plot_width(u) * 0.5, 1000, 1080);
+        await drawn();
+        expect(calls).toBe(0);
+        expect(u.cursor.left).toBeGreaterThanOrEqual(0);
+        const away = new MouseEvent("mouseleave", {clientX: 0, clientY: 0});
+        Object.defineProperty(away, "timeStamp", {value: 9000});
+        u.over.dispatchEvent(away);
+        await drawn();
+        expect(calls).toBe(1);
+        expect(u.cursor.left).toBeLessThan(0);
+        u.destroy();
+    });
+});
+
 describe("C_YUI_UPLOT", () => {
 
     let yuno = null;

@@ -4452,7 +4452,9 @@ app that uses the frame needs two keys of the library in its locales:
 
 The zoom stays when new data comes (`EV_LOAD_DATA`, `EV_APPEND_DATA`), so a
 live chart keeps the span that the reader chose. With one finger, the page
-scrolls as before, and a tap is the tap of the page. `zoom: false` gives the
+scrolls as before. A tap shows the values of the point, in the box beside the
+pointer or in the legend (7.34.7). They stay until the next tap: on the chart
+they move to the new point, and off the chart they go. `zoom: false` gives the
 drag of uPlot alone, and new data undoes it:
 
 ```js
@@ -4503,6 +4505,13 @@ Up to 7.34.5 three things went wrong:
   the touches over the plot, and sets `touch-action: pan-x pan-y` there. The
   browser then scrolls with one finger, and leaves the pinch and the double
   tap to the chart.
+- Up to 7.34.6 a tap showed the values for no time at all. After a tap the
+  browser sends a mouse to the point, and uPlot shows the values there. Then
+  the browser sends `mouseleave` at once, and uPlot hid them. The plugin wraps
+  uPlot's `mouseleave` (its `opts` sets `cursor.bind.mouseleave`, and keeps
+  one that the app binds): it skips the one that comes right after a tap. At a
+  later touch off the chart the browser sends no `mouseleave`, because its
+  mouse left already, so the plugin takes the values away itself.
 
 A zoom of the reader ends with a double click, a double tap, a pinch wider than
 all the data, or anything else that sets the X: a `setData()`, or a

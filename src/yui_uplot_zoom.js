@@ -22,8 +22,17 @@
  *              * two fingers: pinch to zoom, move them to pan. The values
  *                under the fingers stay under them;
  *              * a double tap: back to all the data, as a double click.
- *            One finger does what it did: the page scrolls, and a tap
- *            puts the cursor there.
+ *            One finger scrolls the page, as before.
+ *          - A tap showed the values of the point for no time at all
+ *            (7.34.7). After a tap the browser sends a mouse there, and
+ *            uPlot puts its cursor, its box and its legend on the point;
+ *            then the browser sends the mouse away (`mouseleave`) at
+ *            once, and uPlot hid them all. The plugin has uPlot ignore
+ *            that `mouseleave` (it comes before any other touch, and
+ *            within MOUSE_OF_A_TAP_MS): the values stay until another
+ *            tap. On the chart they move there; off it, the browser
+ *            sends no `mouseleave` (its mouse left already), so the
+ *            plugin takes them away itself at that touch.
  *
  *      A zoom of the person (a drag, a pinch) stays until a double click,
  *      a double tap, or a pinch that opens wider than all the data.
@@ -63,6 +72,9 @@ const TAP_SLOP_PX = 10;
 /*  A double tap: the second tap this soon after the first, this near  */
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 30;
+
+/*  The mouse a browser sends after a tap comes within this time  */
+const MOUSE_OF_A_TAP_MS = 800;
 
 /*  The state of the zoom of each chart  */
 const __zooms__ = new WeakMap();
@@ -104,6 +116,46 @@ function yui_uplot_zoomable_range(range)
         }
         return [min, max];
     };
+}
+
+/************************************************************
+ *  The state of the zoom of a chart, made the first time
+ *  it is asked for.
+ ************************************************************/
+function state_of(u)
+{
+    let st = __zooms__.get(u);
+    if(!st) {
+        st = {
+            zoomed: false,      // the person zoomed, and it stands
+            expect: null,       // the span of a zoom of the person, set and not yet seen
+            home: null,         // the X before the zoom
+            pinch: null,
+            tap: null,
+            last_tap: null,
+            tapped_at: null,    // the end of the last tap: the mouse of the browser follows it
+            listeners: [],
+            shown_by_tap: false, // the values of the point are on screen by a tap
+            doc_listener: null, // a touch anywhere else ends the wait, and takes them away
+        };
+        __zooms__.set(u, st);
+    }
+    return st;
+}
+
+/************************************************************
+ *  The `mouseleave` that a browser sends right after a tap:
+ *  the mouse it sent to the point goes away, and the person
+ *  is still looking at the point.
+ ************************************************************/
+function left_by_a_tap(u, ev)
+{
+    const st = __zooms__.get(u);
+    if(!st || st.tapped_at === null) {
+        return false;
+    }
+    const since = ev.timeStamp - st.tapped_at;
+    return since >= 0 && since < MOUSE_OF_A_TAP_MS;
 }
 
 /************************************************************
@@ -243,6 +295,8 @@ function on_touch_end(u, st, ev)
         st.last_tap = null;
         return;
     }
+    st.tapped_at = ev.timeStamp;
+    st.shown_by_tap = true;
     const last = st.last_tap;
     if(last && ev.timeStamp - last.at <= DOUBLE_TAP_MS &&
             Math.abs(t.clientX - last.x) <= DOUBLE_TAP_PX && Math.abs(t.clientY - last.y) <= DOUBLE_TAP_PX) {
@@ -261,19 +315,36 @@ function on_touch_end(u, st, ev)
 function yui_uplot_zoom()
 {
     return {
+        /*  Before uPlot binds its handlers: its `mouseleave` skips the one
+         *  that follows a tap. A `mouseleave` the app binds is kept, and
+         *  skipped the same way  */
+        opts: function(u, opts) {
+            state_of(u);
+            let cursor = opts.cursor = Object.assign({}, opts.cursor);
+            let bind = cursor.bind = Object.assign({}, cursor.bind);
+            const app_bind = bind.mouseleave;
+            bind.mouseleave = function(self, targ, handler, only_targ = true) {
+                const inner = app_bind? app_bind(self, targ, handler, only_targ) : function(e) {
+                    if(!only_targ || e.target === targ) {
+                        handler(e);
+                    }
+                };
+                if(!inner) {
+                    return inner;
+                }
+                return function(e) {
+                    if(left_by_a_tap(self, e)) {
+                        return;
+                    }
+                    inner(e);
+                };
+            };
+            return opts;
+        },
         hooks: {
             init: [
                 function(u) {
-                    let st = {
-                        zoomed: false,      // the person zoomed, and it stands
-                        expect: null,       // the span of a zoom of the person, set and not yet seen
-                        home: null,         // the X before the zoom
-                        pinch: null,
-                        tap: null,
-                        last_tap: null,
-                        listeners: [],
-                    };
-                    __zooms__.set(u, st);
+                    let st = state_of(u);
                     u.over.style.touchAction = "pan-x pan-y";
                     for(const [type, fn] of [
                         ["touchstart", on_touch_start],
@@ -287,6 +358,18 @@ function yui_uplot_zoom()
                         u.over.addEventListener(type, listener, {passive: true});
                         st.listeners.push([type, listener]);
                     }
+                    st.doc_listener = function(ev) {
+                        if(u.over.contains(ev.target)) {
+                            return;
+                        }
+                        st.tapped_at = null;
+                        if(st.shown_by_tap) {
+                            st.shown_by_tap = false;
+                            u.setCursor({left: -10, top: -10});     // as uPlot's own mouseleave
+                        }
+                    };
+                    u.over.ownerDocument.addEventListener("touchstart", st.doc_listener,
+                        {capture: true, passive: true});
                 }
             ],
             /*  The end of a drag: uPlot sets the selection, then the X  */
@@ -328,6 +411,10 @@ function yui_uplot_zoom()
                     }
                     for(const [type, listener] of st.listeners) {
                         u.over.removeEventListener(type, listener);
+                    }
+                    if(st.doc_listener) {
+                        u.over.ownerDocument.removeEventListener("touchstart", st.doc_listener,
+                            {capture: true});
                     }
                     __zooms__.delete(u);
                 }

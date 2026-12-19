@@ -35,7 +35,9 @@
  *          EV_APPEND_DATA), until a double click or a double tap. The
  *          attribute `zoom` turns that off: the drag of uPlot alone, and
  *          the data undoes it. A `range` of `scales.x` never stops a
- *          zoom: the chart wraps it (yui_uplot_zoomable_range()).
+ *          zoom: the chart wraps it (yui_uplot_zoomable_range()). On a
+ *          touch screen a tap shows the values of the point, until the
+ *          next tap (7.34.7).
  *
  *          Copyright (c) 2025-2026, ArtGins.
  *          All Rights Reserved.

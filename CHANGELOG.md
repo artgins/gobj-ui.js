@@ -5,6 +5,24 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.34.7 (2026-12-19)
+
+- Fixed: on a touch screen a tap on a chart shows the values of the point, in the
+  box beside the pointer or in the legend, and they stay. After a tap a browser
+  sends a mouse to the point, so uPlot showed the values there. Then the browser
+  sends `mouseleave` at once, and uPlot hid them in the same moment. The plugin
+  `yui_uplot_zoom()` wraps uPlot's `mouseleave` (`cursor.bind.mouseleave`, in
+  its `opts`) and skips the one that comes right after a tap. A `mouseleave`
+  that the app binds is kept, and skipped the same way. The values stay until
+  the next tap: on the chart they move to the new point, and off the chart they
+  go (the plugin takes them away at that touch, because the browser sends no
+  `mouseleave` then). With a mouse nothing changes.
+- Test: `src/uplot_zoom.test.js`, four new cases with the real uPlot, one of them
+  without the plugin (the values go). Checked in Chromium on the demo with an
+  emulated touch screen: a tap shows the values and they stay, another tap moves
+  them, and a tap off the chart takes them away. With a mouse, the box shows over
+  the plot and hides out of it. The zoom checks of 7.34.6 pass again.
+
 ## 7.34.6 (2026-12-19)
 
 - Fixed: a chart whose X has a `range` that returns its own window zooms. uPlot
