@@ -237,14 +237,20 @@ describe("C_YUI_UPLOT", () => {
     test("gives uPlot the box by default", () => {
         given = null;
         gobj_create_pure_child("chart_with", "C_YUI_UPLOT", {}, yuno);
-        expect(given.plugins.length).toBe(1);
+        /*  The box, and the zoom (yui_uplot_zoom.js, 7.34.6)  */
+        expect(given.plugins.length).toBe(2);
         expect(typeof given.plugins[0].hooks.setCursor[0]).toBe("function");
+        expect(typeof given.plugins[1].hooks.setSelect[0]).toBe("function");
         expect(logged.filter((l) => /error/i.test(l.level))).toEqual([]);
     });
 
     test("and none with tooltip false", () => {
         given = null;
         gobj_create_pure_child("chart_without", "C_YUI_UPLOT", {tooltip: false}, yuno);
+        expect(given.plugins.length).toBe(1);
+        expect(given.plugins[0].hooks.setCursor).toBe(undefined);
+        given = null;
+        gobj_create_pure_child("chart_bare", "C_YUI_UPLOT", {tooltip: false, zoom: false}, yuno);
         expect(given.plugins).toEqual([]);
     });
 });

@@ -5,6 +5,36 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.34.6 (2026-12-19)
+
+- Fixed: a chart whose X has a `range` that returns its own window zooms. uPlot
+  passes the span of a drag through that `range`, and the function answered the
+  window, so the chart never zoomed. The charts of the scenarios of the deploy
+  center had this defect. `C_YUI_UPLOT` now wraps a `range` of `scales.x` with
+  `yui_uplot_zoomable_range()`: the chart's `range` gets the span of the data
+  (at the start, at a load, at a double click), and any other span is a zoom.
+- Fixed: a zoom stays when new data comes. `EV_LOAD_DATA` and `EV_APPEND_DATA`
+  called `setData()`, which fits the X to the data again, so a live chart lost
+  the zoom at its next reading. They now load the data with
+  `yui_uplot_set_data()`, which sets the zoom again in the same draw.
+- New: the zoom on a touch screen. Two fingers zoom (apart to zoom in, together
+  to zoom out) and pan, and the values under them stay under them. A double tap,
+  or a pinch wider than all the data, shows all the data again. One finger
+  scrolls the page as before: the plot has `touch-action: pan-x pan-y`.
+- New: `yui_uplot_zoom.js`, for a uPlot built by the app too:
+  `yui_uplot_zoom()` (the plugin), `yui_uplot_zoomable_range(range)`,
+  `yui_uplot_set_data(u, data)` and `yui_uplot_zoomed(u)`. No key of i18n, no
+  CSS. `C_YUI_UPLOT` adds the plugin unless its new attribute `zoom` is
+  `false`.
+- A change for the hosts of `C_YUI_UPLOT`: its uPlot has one more plugin, and a
+  zoom of the reader now survives the data. A host that wants the old behavior
+  gives `zoom: false`.
+- Test: `src/uplot_zoom.test.js`, with the real uPlot in jsdom. Checked in
+  Chromium on the demo, with a mouse and with an emulated touch screen: a drag
+  and a pinch zoom, a double click and a double tap go back, one finger still
+  scrolls the page, and the console has no error. The text of the demo's chart
+  names the new gestures.
+
 ## 7.34.5 (2026-12-18)
 
 - Fixed: the box of the point under the cursor hides while a button of the mouse

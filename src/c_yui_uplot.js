@@ -29,6 +29,14 @@
  *                  }),
  *              }, gobj);
  *
+ *          The zoom on the time axis (yui_uplot_zoom.js, 7.34.6): a drag
+ *          of the mouse, or a pinch of two fingers on a touch screen,
+ *          and the zoom stays when new data comes (EV_LOAD_DATA,
+ *          EV_APPEND_DATA), until a double click or a double tap. The
+ *          attribute `zoom` turns that off: the drag of uPlot alone, and
+ *          the data undoes it. A `range` of `scales.x` never stops a
+ *          zoom: the chart wraps it (yui_uplot_zoomable_range()).
+ *
  *          Copyright (c) 2025-2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
@@ -64,6 +72,7 @@ import {yui_watch_theme} from "./yui_theme.js";
 import {yui_uplot_axes, YUI_UPLOT_PALETTE} from "./yui_uplot_ink.js";
 import {yui_uplot_fmt_date} from "./yui_uplot_time.js";
 import {yui_uplot_tooltip} from "./yui_uplot_tooltip.js";
+import {yui_uplot_zoom, yui_uplot_zoomable_range, yui_uplot_set_data} from "./yui_uplot_zoom.js";
 import {yui_shell_of} from "./c_yui_shell.js";
 import i18next from "i18next";
 
@@ -92,6 +101,8 @@ SDATA(data_type_t.DTP_BOOLEAN,  "tooltip",          0,  true,
     "The values of the point under the cursor in a box beside the pointer, over the chart. The legend stays as it is"),
 SDATA(data_type_t.DTP_POINTER,  "frame",            0,  null,
     "The frame of the chart (yui_uplot_frame()): its head over the plot, the legend folded until asked for"),
+SDATA(data_type_t.DTP_BOOLEAN,  "zoom",             0,  true,
+    "The zoom of yui_uplot_zoom.js: a pinch of two fingers zooms on a touch screen, and a zoom of the person stays when new data comes, until a double click or a double tap. false: the drag of uPlot alone, undone by new data"),
 SDATA(data_type_t.DTP_POINTER,  "$container",       0,  null,   "HTML container for the chart"),
 SDATA(data_type_t.DTP_BOOLEAN,  "own_container",    0,  false,  "If true, container is gobj-managed"),
 SDATA(data_type_t.DTP_POINTER,  "uplot",            0,  null,   "uPlot instance"),
@@ -228,6 +239,19 @@ function build_ui(gobj)
         plugins = [frame.plugin({tooltip: gobj_read_bool_attr(gobj, "tooltip")})];
     }
 
+    if(gobj_read_bool_attr(gobj, "zoom")) {
+        plugins.push(yui_uplot_zoom());
+    }
+
+    /*  A `range` of the X that returns the chart's own window answered
+     *  it to the span of a drag too, and the chart never zoomed  */
+    let scales = gobj_read_attr(gobj, "scales");
+    if(scales && scales.x && (typeof scales.x.range === "function" || Array.isArray(scales.x.range))) {
+        scales = Object.assign({}, scales, {
+            x: Object.assign({}, scales.x, {range: yui_uplot_zoomable_range(scales.x.range)})
+        });
+    }
+
     let uPlot_options = {
         /*  A frame has its own title, in its head  */
         title: frame? "" : gobj_read_attr(gobj, "title"),
@@ -235,7 +259,7 @@ function build_ui(gobj)
         height: gobj_read_attr(gobj, "height"),
         series: gobj_read_attr(gobj, "series"),
         axes: yui_uplot_axes(gobj_read_attr(gobj, "axes")),
-        scales: gobj_read_attr(gobj, "scales"),
+        scales: scales,
         fmtDate: yui_uplot_fmt_date(() => i18next.language),
         plugins: plugins,
     };
@@ -429,8 +453,8 @@ function ac_load_data(gobj, event, kw, src)
         }
     }
 
-    //console.log(data)
-    uplot.setData(data);
+    /*  A zoom of the person stays (yui_uplot_zoom.js)  */
+    yui_uplot_set_data(uplot, data);
 
     // create click handlers for cursor points
     let pts = Array.from(uplot.root.querySelectorAll(".cursor-pt"));
@@ -521,7 +545,7 @@ function ac_append_data(gobj, event, kw, src)
             next[idx].push(series_value(gobj, rows[i][serie.id]));
         }
     }
-    uplot.setData(next);
+    yui_uplot_set_data(uplot, next);
 
     return 0;
 }

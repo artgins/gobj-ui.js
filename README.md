@@ -4441,6 +4441,77 @@ is a key that `validate-locales` reads at the call of `yui_uplot_frame()`. An
 app that uses the frame needs two keys of the library in its locales:
 `series` and `show or hide the series under the chart`.
 
+### Charts — the zoom, with the mouse and with the fingers
+
+`C_YUI_UPLOT` zooms its time axis, the X (`yui_uplot_zoom.js`, 7.34.6):
+
+| Where | To zoom | To show all the data again |
+|---|---|---|
+| A mouse | Drag over the plot, as in uPlot. | A double click. |
+| A touch screen | Two fingers: move them apart to zoom in, and together to zoom out. Move the two fingers to pan. | A double tap, or a pinch that opens wider than all the data. |
+
+The zoom stays when new data comes (`EV_LOAD_DATA`, `EV_APPEND_DATA`), so a
+live chart keeps the span that the reader chose. With one finger, the page
+scrolls as before, and a tap is the tap of the page. `zoom: false` gives the
+drag of uPlot alone, and new data undoes it:
+
+```js
+gobj_create_pure_child("rate", "C_YUI_UPLOT", {$container: $box, zoom: false}, gobj);
+```
+
+A chart can give its X a `range` that is its own window, for example the last
+fifteen minutes up to now. `C_YUI_UPLOT` wraps that `range` with
+`yui_uplot_zoomable_range()`, so the window is what the chart shows until the
+reader zooms:
+
+```js
+gobj_create_pure_child("rate", "C_YUI_UPLOT", {
+    $container: $box,
+    scales: {x: {time: true, range: () => [now - 900, now]}},
+}, gobj);
+```
+
+An app that makes its own uPlot takes the three parts of the module:
+
+```js
+import {yui_uplot_zoom, yui_uplot_zoomable_range, yui_uplot_set_data}
+    from "@yuneta/gobj-ui/src/yui_uplot_zoom.js";
+
+let u = new uPlot({...,
+    scales: {x: {time: true, range: yui_uplot_zoomable_range(() => [first, last])}},
+    plugins: [yui_uplot_zoom()],
+}, data, $el);
+
+yui_uplot_set_data(u, next_data);       // not u.setData(next_data): it keeps the zoom
+```
+
+`yui_uplot_zoomed(u)` is `true` while a zoom of the reader stands.
+
+Up to 7.34.5 three things went wrong:
+
+- uPlot passes the span of a drag through the `range` of the X. A `range` that
+  answered its window to every call answered it to the drag too, so the chart
+  never zoomed. The charts of the scenarios of the deploy center had this
+  defect. `yui_uplot_zoomable_range()` sends to the chart's `range` only
+  the span of the data. uPlot asks for that span at the start, at a
+  `setData()` and at a double click. Any other span is a zoom, and it is
+  answered as it is.
+- `setData()` fits the X to the data again, so a live chart lost the zoom at
+  its next reading. `yui_uplot_set_data()` loads the data and sets the zoom
+  again in one `batch()`, so the chart is drawn once.
+- uPlot reads no touch, so a touch screen had no zoom. The plugin listens to
+  the touches over the plot, and sets `touch-action: pan-x pan-y` there. The
+  browser then scrolls with one finger, and leaves the pinch and the double
+  tap to the chart.
+
+A zoom of the reader ends with a double click, a double tap, a pinch wider than
+all the data, or anything else that sets the X: a `setData()`, or a
+`setScale()` of the app. The plugin learns of a drag from uPlot's `setSelect`
+hook, which uPlot fires before it sets the X. It changes no state of a gobj,
+as uPlot's own drag changes none, so the gestures do not go through an FSM.
+The module has no key of i18n and no CSS. Test: `src/uplot_zoom.test.js`, with
+the real uPlot.
+
 ### `C_YUI_FORM` — what closing it asks about
 
 `changes` says the form is not what is stored: the reader changed it, or the

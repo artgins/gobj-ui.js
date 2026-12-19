@@ -1250,7 +1250,7 @@
                         "lifecycle": "keep_alive",
                         "kw": {
                             "title": "Chart",
-                            "lead": "The gobj-ui uPlot component C_YUI_UPLOT. Series are added with EV_ADD_SERIE and rows fed with EV_LOAD_DATA (a unix-epoch-seconds x-axis). Hover to read values; drag to zoom. Fully offline."
+                            "lead": "The gobj-ui uPlot component C_YUI_UPLOT. Series are added with EV_ADD_SERIE and rows fed with EV_LOAD_DATA (a unix-epoch-seconds x-axis). Hover to read values; drag to zoom, or pinch with two fingers on a touch screen; a double click or a double tap shows all the data again. Fully offline."
                         }
                     }
                 },

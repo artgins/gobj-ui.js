@@ -247,9 +247,11 @@ describe("C_YUI_UPLOT with a frame", () => {
         expect(frame.$chart.parentNode).toBe($box);
         expect(given_target).toBe(frame.$plot);
         expect(given.title).toBe("");
-        expect(given.plugins.length).toBe(1);
+        /*  The frame's, and the zoom (yui_uplot_zoom.js, 7.34.6)  */
+        expect(given.plugins.length).toBe(2);
         expect(typeof given.plugins[0].hooks.setCursor[0]).toBe("function");
         expect(typeof given.plugins[0].hooks.addSeries[0]).toBe("function");
+        expect(typeof given.plugins[1].hooks.setSelect[0]).toBe("function");
 
         gobj_send_event(chart, "EV_TOGGLE_SERIES", {chart: "whatever"}, yuno);
         expect(frame.is_open()).toBe(true);
@@ -276,8 +278,9 @@ describe("C_YUI_UPLOT with a frame", () => {
         given = null;
         let chart = gobj_create_pure_child("framed_quiet", "C_YUI_UPLOT",
             {$container: document.createElement("div"), frame: frame, tooltip: false}, yuno);
-        expect(given.plugins.length).toBe(1);
+        expect(given.plugins.length).toBe(2);
         expect(given.plugins[0].hooks.setCursor).toBe(undefined);
+        expect(given.plugins[1].hooks.setCursor).toBe(undefined);
         gobj_destroy(chart);
     });
 
