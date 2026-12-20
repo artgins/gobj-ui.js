@@ -32,6 +32,7 @@ import {register_c_yui_nav}          from "@yuneta/gobj-ui/src/c_yui_nav.js";
 import {register_c_yui_node}         from "@yuneta/gobj-ui/src/c_yui_node.js";
 import {register_c_yui_form}         from "@yuneta/gobj-ui/src/c_yui_form.js";
 import {register_c_yui_uplot}        from "@yuneta/gobj-ui/src/c_yui_uplot.js";
+import {register_c_yui_chart}        from "@yuneta/gobj-ui/src/c_yui_chart.js";
 import {register_c_yui_gobj_tree_js} from "@yuneta/gobj-ui/src/c_yui_gobj_tree_js.js";
 import {register_c_yui_json_graph}   from "@yuneta/gobj-ui/src/c_yui_json_graph.js";
 import {register_c_yui_treedb_graph}
@@ -53,6 +54,7 @@ import {register_c_demo_form}   from "./c_demo_form.js";
 import {register_c_demo_table}  from "./c_demo_table.js";
 import {register_c_demo_treedb} from "./c_demo_treedb.js";
 import {register_c_demo_chart}  from "./c_demo_chart.js";
+import {register_c_demo_charts} from "./c_demo_charts.js";
 import {register_c_demo_tree}   from "./c_demo_tree.js";
 import {register_c_demo_backend} from "./c_demo_backend.js";
 import {register_c_demo_treedb_graph} from "./c_demo_treedb_graph.js";
@@ -113,6 +115,7 @@ function main()
     register_c_yui_form();
     register_c_yui_treedb_topic_with_form();
     register_c_yui_uplot();
+    register_c_yui_chart();
     register_c_yui_gobj_tree_js();
     register_c_yui_json_graph();
     register_c_yui_treedb_graph();  // brings C_G6_NODES_TREE, the graph engine
@@ -131,6 +134,7 @@ function main()
     register_c_demo_table();
     register_c_demo_treedb();
     register_c_demo_chart();
+    register_c_demo_charts();
     register_c_demo_tree();
     register_c_demo_backend();      // the fake remote yuno the treedb graph asks
     register_c_demo_treedb_graph();

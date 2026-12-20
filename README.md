@@ -4521,6 +4521,194 @@ as uPlot's own drag changes none, so the gestures do not go through an FSM.
 The module has no key of i18n and no CSS. Test: `src/uplot_zoom.test.js`, with
 the real uPlot.
 
+### Charts — `C_YUI_CHART`, the tiles of a dashboard
+
+`C_YUI_UPLOT` is for a time series a person zooms, and G6 for a graph a person
+explores. `C_YUI_CHART` (7.34.8) is for everything else a dashboard shows: one
+gclass, whose attribute `kind` says which chart. The data comes by event.
+
+```js
+import {register_c_yui_chart} from "@yuneta/gobj-ui/src/c_yui_chart.js";
+
+register_c_yui_chart();
+
+let chart = gobj_create_pure_child("ram", "C_YUI_CHART", {
+    $container: $box,
+    kind: "gauge",
+    title: "memory in use",             // an i18n key; "" for no head
+    unit: "%",
+    height: 160,                        // the width follows the container
+    options: {zones: [
+        {upto: 60, state: "ok"}, {upto: 85, state: "warn"}, {upto: 100, state: "down"},
+    ]},
+}, gobj);
+gobj_start(chart);
+gobj_send_event(chart, "EV_LOAD_DATA", {data: {value: 72}}, gobj);
+```
+
+| Event | kw | What it does |
+|---|---|---|
+| `EV_LOAD_DATA` | `{data}` | All the data, as the kind takes it. No data: `ST_EMPTY`, and the chart says "no data" |
+| `EV_APPEND_DATA` | `{rows, drop}` | More rows for a kind of rows; `drop` takes the oldest off first. Refused in `ST_EMPTY` |
+| `EV_SET_OPTIONS` | `{kind, options}` | Another kind, other options, or both |
+| `EV_CLEAR` | `{}` | No data |
+| `EV_MARK_CLICKED` | `{kind, datum}` | Published on a click on a mark, only with the attribute `with_click: true` |
+
+A host that sets `with_click` declares `EV_MARK_CLICKED` in its FSM. It is off
+when omitted, so a host that does not ask for it has nothing to declare.
+
+**A datum says its `state`, never its colour.** The states are `ok`, `warn`,
+`down`, `info` and `none`, and each has one colour in every chart of every app
+(`yui_chart_ink.js`). An item with no state takes its place in the palette of
+the uPlot charts. `color` (any css colour) is for the case no state covers.
+
+**The kinds of rows** take an array of records, as a topic gives them. `x` names
+the field of the X (`"tm"` when omitted, in seconds) and `series` the fields to
+draw (every numeric field when omitted):
+
+```js
+// line: `area: true` fills under it, `last_label` writes the last value,
+// `events` marks moments with a dashed line and a pill
+{kind: "line", options: {
+    series: [{id: "cpu", label: "cpu"}], area: true, last_label: true, y_min: 0, y_max: 100,
+    events: [{x: 1766189250, label: "deploy 7.0", color: "#8b5cf6"}],
+}}
+data: [{tm: 1766188800, cpu: 41.2}, {tm: 1766188803, cpu: 43.0}]
+
+// area: the series stacked
+{kind: "area", options: {series: [{id: "web", label: "web"}, {id: "api", label: "api"}]}}
+data: [{tm: 1766188800, web: 40, api: 28}]
+
+// band: the room between two fields, and a line
+{kind: "band", options: {line: "p50", bands: [{lo: "p50", hi: "p95"}, {lo: "p95", hi: "p99"}]}}
+data: [{tm: 1766188800, p50: 34, p95: 52, p99: 70}]
+
+// stacked_bars: a bar per row
+{kind: "stacked_bars", options: {series: [
+    {id: "ok", label: "2xx", state: "ok"}, {id: "e5", label: "5xx", state: "down"}]}}
+data: [{tm: 1766188800, ok: 940, e5: 12}]
+```
+
+A chart that follows a window of time keeps `max_rows` rows and drops the
+oldest by itself:
+
+```js
+// options: {max_rows: 400}
+gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{tm: 1766220000, cpu: 41}]}, gobj);
+```
+
+**The kinds of items** take an array:
+
+```js
+{kind: "bars"}                  data: [{label: "auth", value: 95, state: "warn"}]
+{kind: "bars", options: {horizontal: true}}
+{kind: "histogram", options: {bins: 24}}
+                                data: [41, 57, 212, 63]       // counted in classes here
+{kind: "donut", options: {inner: 0.6}}                        // inner: 0 is a pie
+                                data: [{label: "db", value: 480}, {label: "logs", value: 290}]
+{kind: "treemap"}               data: [{label: "db", value: 480}]
+{kind: "funnel"}                data: [{label: "received", value: 12400}, {label: "stored", value: 9650}]
+{kind: "waterfall", options: {total: "now"}}
+                                data: [{label: "start", value: 420}, {label: "gc", value: -140}]
+{kind: "topn", options: {max: 100}}
+                                data: [{label: "yuno_gate", value: 82, points: [9, 11, 8, 12]}]
+{kind: "status_grid"}           data: [{label: "node-01", state: "ok"}, {label: "node-02", state: "down"}]
+{kind: "boxplot"}               data: [{label: "api", min: 30, q1: 92, median: 132, q3: 180, max: 215, outliers: [282]},
+                                       {label: "db", values: [41, 57, 212]}]  // worked out here
+{kind: "scatter", options: {x_label: "size (kB)", y_label: "latency (ms)"}}
+                                data: [{x: 120, y: 48}, {x: 210, y: 410, state: "down", label: "outlier"}]
+{kind: "state_timeline", options: {from: 1766188800, to: 1766275200}}
+                                data: [{label: "db", spans: [{from: 1766188800, to: 1766219800, state: "ok"},
+                                                             {from: 1766219800, to: 1766225800, state: "down"}]}]
+{kind: "calendar"}              data: [{date: "2026-12-20", value: 31}]
+```
+
+**The kinds of one object:**
+
+```js
+{kind: "kpi"}                   data: {label: "last 30 days", value: 99.94, unit: "%", delta: 0.02}
+{kind: "sparkline"}             data: {value: 1420, unit: "/s", points: [8, 18, 28, 20, 44]}
+{kind: "gauge"}                 data: {value: 72, min: 0, max: 100, label: "RAM"}
+                                // with options.zones a needle over the zones; with none the ring fills
+{kind: "bullet"}                data: {label: "Q4", value: 230, target: 252, ranges: [112, 196], max: 280}
+{kind: "heatmap"}               data: {rows: ["node 1"], cols: ["00 h", "06 h"], values: [[0.2, 0.55]]}
+                                // options.thresholds: [{upto: 0.4, state: "info"}, ...]; with none, a ramp
+{kind: "radar", options: {max: 100}}
+                                data: {axes: ["cpu", "memory", "disk"], series: [{label: "today", values: [72, 64, 48]}]}
+{kind: "topology"}              data: {nodes: [{id: "api", state: "warn"}], edges: [{from: "gateway", to: "api", state: "ok"}]}
+{kind: "sankey"}                data: {nodes: [{id: "grid"}, {id: "site"}], links: [{from: "grid", to: "site", value: 620}]}
+```
+
+`topology` is a picture of a few nodes, laid out from left to right as the data
+flows. A graph a person edits, folds or searches is G6's.
+
+**An app adds a kind of its own.** A kind draws nothing: it is a pure function
+that answers a scene, a list of marks in the pixels of its box
+(`yui_chart_scene.js` lists the marks). The chart paints it, finds the mark
+under the pointer and follows the theme:
+
+```js
+import {yui_chart_register_kind} from "@yuneta/gobj-ui/src/yui_chart_kinds.js";
+
+yui_chart_register_kind("thermometer", {
+    data: "object",                     // "rows", "items" or "object"
+    layout: (data, options, box, env) => [
+        {t: "rect", x: box.w / 2 - 6, y: 4, w: 12, h: box.h - 8, rx: 6, fill: env.ink.track},
+        {t: "rect", x: box.w / 2 - 6, y: box.h - 4 - (box.h - 8) * data.value / 100,
+         w: 12, h: (box.h - 8) * data.value / 100, rx: 6, fill: env.ink.states.down,
+         d: {label: "temperature", text: env.fmt(data.value) + " °C"}},
+    ],
+});
+```
+
+The `d` of a mark is its datum: what the box beside the pointer shows (`label`,
+and `text` or `rows`) and what `EV_MARK_CLICKED` carries. It is plain json.
+
+**Speed is part of the contract.** What makes a chart cost its size on the
+screen and not the size of its data:
+
+- A line of more points than twice the pixels of its plot is cut to the lowest
+  and the highest value of each pixel column. The line on the screen is the
+  same.
+- Many items are ONE mark (`rects`, `dots`), with typed arrays and nothing
+  allocated per item. Past 5,000 items a canvas does not draw them one by one:
+  their pixels are written in a buffer that is put on the canvas once.
+- A scene of up to 400 things is painted as SVG (sharp at any zoom, printable),
+  a larger one on a canvas. A chart fed with `EV_APPEND_DATA` is always a canvas.
+  The attribute `engine` (`"svg"`, `"canvas"`) forces one.
+- Every change asks for a paint, and the paint is done once, in the next frame
+  of the browser: twenty `EV_APPEND_DATA` in a frame are one layout. A chart
+  out of the screen is not painted until it comes in.
+- The mark under the pointer is drawn in a layer of its own. Moving the pointer
+  paints no data again.
+- A heatmap has 16 colours, not one per value: every cell of a colour shares
+  its pixel.
+
+Measured in Chromium (headless, one CPU of the development container, a plot of
+600x300 at a pixel ratio of 1; the median of 7 runs, in milliseconds):
+
+| Chart | First layout | Layout again | Paint | Hit test |
+|---|---|---|---|---|
+| line, 400 rows | 1.2 | 0.1 | 1.1 | 0.003 |
+| line, 200,000 rows | 7.5 | 3.9 | 11.0 | 0.003 |
+| line, 1,000,000 rows | 38.5 | 8.6 | 9.5 | 0.002 |
+| scatter, 100,000 dots | 9.5 | 3.3 | 4.1 | 0.118 |
+| scatter, 1,000,000 dots | 71.5 | 40.1 | 34.4 | 2.392 |
+| heatmap, 40,000 cells | 3.1 | 0.7 | 2.3 | 0.032 |
+| heatmap, 1,000,000 cells | 25.4 | 15.1 | 26.4 | 0.811 |
+| status_grid, 10,000 cells | 1.6 | 0.3 | 1.0 | 0.019 |
+| status_grid, 100,000 cells | 2.3 | 1.4 | 3.4 | 0.072 |
+
+"Layout again" is a resize or a change of the theme: what the kind worked out
+of the data alone is kept until the data changes. The demo (`/charts`) holds 33
+charts, one of them fed twenty times a second, at 16.7 ms a frame.
+
+**i18n.** The title is a key. The labels of the data are data. The numbers and
+the moments are written in the app's language, and again on the shell's
+`EV_LANGUAGE_CHANGED`. An app that mounts the chart has these keys in its
+locales: `no data`, `maximum`, `minimum`, `median`, `first quartile`,
+`third quartile`, `target`, `value` (`validate-locales` asks for them).
+
 ### `C_YUI_FORM` — what closing it asks about
 
 `changes` says the form is not what is stored: the reader changed it, or the

@@ -1255,6 +1255,22 @@
                     }
                 },
                 {
+                    "id": "charts",
+                    "name": "Charts",
+                    "icon": "yi-chart-column",
+                    "tooltip": "Every kind of chart of C_YUI_CHART",
+                    "route": "/charts",
+                    "target": {
+                        "stage": "main",
+                        "gclass": "C_DEMO_CHARTS",
+                        "lifecycle": "lazy_destroy",
+                        "kw": {
+                            "title": "Charts",
+                            "lead": "C_YUI_CHART, one gclass for the charts of a dashboard: its attribute kind says which one, and the data comes by event. A small chart is drawn as SVG and a large one on a canvas, and a line of more rows than pixels is cut to the lowest and the highest of each pixel. Move the pointer over a mark to read its datum; click it and the chart publishes it. Fully offline."
+                        }
+                    }
+                },
+                {
                     "id": "tree",
                     "name": "Frontend view",
                     "icon": "yi-hexagon-nodes",
@@ -1500,6 +1516,12 @@
                     "name": "Chart",
                     "icon": "yi-chart-line",
                     "route": "/chart"
+                },
+                {
+                    "id": "charts",
+                    "name": "Charts",
+                    "icon": "yi-chart-column",
+                    "route": "/charts"
                 },
                 {
                     "id": "tree",

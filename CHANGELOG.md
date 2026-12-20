@@ -5,6 +5,46 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.34.8 (2026-12-20)
+
+- New: `C_YUI_CHART`, one gclass for the charts of a dashboard, the ones that
+  are not a time series a person zooms (`C_YUI_UPLOT`) nor a graph a person
+  explores (G6). Its attribute `kind` says which chart, and the data comes by
+  event (`EV_LOAD_DATA`, `EV_APPEND_DATA`, `EV_SET_OPTIONS`, `EV_CLEAR`). The 24
+  kinds: `line`, `area`, `band`, `stacked_bars`, `bars`, `histogram`, `donut`
+  (a pie with `inner: 0`), `treemap`, `funnel`, `waterfall`, `topn`,
+  `status_grid`, `boxplot`, `scatter`, `state_timeline`, `calendar`, `kpi`,
+  `sparkline`, `gauge`, `bullet`, `heatmap`, `radar`, `topology` and `sankey`.
+  An app adds its own with `yui_chart_register_kind()`. With `with_click` a
+  click on a mark publishes `EV_MARK_CLICKED {kind, datum}`. It is off when
+  omitted. The README has an example of the data of each kind ("Charts —
+  `C_YUI_CHART`").
+- A kind draws nothing: it is a pure function that answers a scene of marks
+  (`yui_chart_kinds.js`, `yui_chart_scene.js`). The chart paints a small scene
+  as SVG and a large one on a canvas, finds the mark under the pointer, and
+  follows the theme and the language (`yui_chart_ink.js`: a datum says its
+  `state`, and a state has one colour in every chart).
+- Speed: a line of more points than pixels is cut to the lowest and the highest
+  of each pixel; many items are one mark, and past 5,000 their pixels are
+  written in a buffer; the paint is done once per frame of the browser, and not
+  at all for a chart out of the screen; the mark under the pointer is in a
+  layer of its own. Measured in Chromium, a plot of 600x300: a line of
+  1,000,000 rows lays out again in 8.6 ms and paints in 9.5 ms, 100,000 dots
+  paint in 4.1 ms, a heatmap of 1,000,000 cells in 26.4 ms. The table is in
+  the README.
+- New keys for an app that mounts `c_yui_chart.js`: `maximum`, `minimum`,
+  `median`, `first quartile`, `third quartile`, `target` (and `no data` and
+  `value`, which the library already asked for).
+- Demo: the chapter `/charts`, a tile per kind, and five charts that show the
+  cost (one fed twenty times a second, 200,000 rows, 100,000 dots, 40,000 cells,
+  10,000 nodes).
+- Test: `src/yui_chart_kinds.test.js` (every kind lays out its sample in three
+  sizes of box; a line of a million rows is cut to the pixels of its plot and
+  keeps its lowest and its highest; many items are one mark; a datum is plain
+  json) and `src/c_yui_chart.wiring.test.js` (the gclass through its FSM).
+  Checked in Chromium on the demo, on both schemes and at pixel ratios of 1,
+  1.5 and 2: no error in the console.
+
 ## 7.34.7 (2026-12-19)
 
 - Fixed: on a touch screen a tap on a chart shows the values of the point, in the

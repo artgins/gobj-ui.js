@@ -108,3 +108,41 @@
 .DEMO_LEAD_DIALOG p {
     max-width: none;
 }
+
+/*  The chapter of C_YUI_CHART: a grid of tiles, each a chart in its box.
+ *  A tile is as wide as the grid lets it, and its chart follows it. */
+.DEMO_CHARTS_SECTION {
+    margin: 1rem 0 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    opacity: 0.75;
+}
+.DEMO_CHARTS_GRID {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 0.875rem;
+}
+.DEMO_CHARTS_TILE.box {
+    position: relative;
+    min-width: 0;
+    margin: 0;
+    padding: 0.75rem;
+}
+.DEMO_CHARTS_TILE .DEMO_CHARTS_KIND {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    height: 1.25rem;
+    font-size: 0.6875rem;
+}
+.DEMO_CHARTS_TILE .CHART_HEAD {
+    padding-right: 6.5rem;
+}
+.DEMO_CHARTS_CLICKED {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    max-height: 9rem;
+    overflow: auto;
+}

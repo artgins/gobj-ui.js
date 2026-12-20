@@ -1,0 +1,108 @@
+/***********************************************************************
+ *          c_yui_chart.css
+ *
+ *      The frame of a chart of C_YUI_CHART: its head over its plot, as
+ *      the frame of a uPlot chart (yui_uplot_frame.css), and the layers
+ *      of the plot one over another.
+ *
+ *          Copyright (c) 2026, ArtGins.
+ *          All Rights Reserved.
+ ***********************************************************************/
+
+.C_YUI_CHART {
+    min-width: 0;
+}
+
+.C_YUI_CHART .CHART_HEAD {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+}
+
+/*  One line, cut with "…" when the chart is narrow: the whole name is
+ *  in its title  */
+.C_YUI_CHART .CHART_TITLE {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.C_YUI_CHART .CHART_UNIT {
+    margin-left: 0.35em;
+    font-weight: 400;
+}
+
+/*  The data, the focus over it, and the box of the datum over both  */
+.C_YUI_CHART .CHART_PLOT {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    touch-action: pan-y;
+}
+
+.C_YUI_CHART .CHART_BASE,
+.C_YUI_CHART .CHART_OVERLAY {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.C_YUI_CHART .CHART_OVERLAY {
+    pointer-events: none;
+}
+
+.C_YUI_CHART .CHART_EMPTY {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8125rem;
+    opacity: 0.7;
+}
+
+.C_YUI_CHART .CHART_TOOLTIP {
+    position: absolute;
+    z-index: 2;
+    max-width: 16rem;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.C_YUI_CHART .CHART_TOOLTIP_HEAD {
+    font-weight: 600;
+}
+
+.C_YUI_CHART .CHART_TOOLTIP_ROW {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.C_YUI_CHART .CHART_TOOLTIP_SWATCH {
+    flex: none;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 2px;
+}
+
+.C_YUI_CHART .CHART_TOOLTIP_VALUE {
+    margin-left: auto;
+    padding-left: 0.6rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
