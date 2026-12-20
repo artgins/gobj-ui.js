@@ -4549,7 +4549,7 @@ gobj_send_event(chart, "EV_LOAD_DATA", {data: {value: 72}}, gobj);
 | Event | kw | What it does |
 |---|---|---|
 | `EV_LOAD_DATA` | `{data}` | All the data, as the kind takes it. No data: `ST_EMPTY`, and the chart says "no data" |
-| `EV_APPEND_DATA` | `{rows, drop}` | More rows for a kind of rows; `drop` takes the oldest off first. Refused in `ST_EMPTY` |
+| `EV_APPEND_DATA` | `{rows, drop}` | More rows for a kind of rows. `drop` takes the oldest off first. Refused in `ST_EMPTY` |
 | `EV_SET_OPTIONS` | `{kind, options}` | Another kind, other options, or both |
 | `EV_CLEAR` | `{}` | No data |
 | `EV_MARK_CLICKED` | `{kind, datum}` | Published on a click on a mark, only with the attribute `with_click: true` |
@@ -4557,14 +4557,15 @@ gobj_send_event(chart, "EV_LOAD_DATA", {data: {value: 72}}, gobj);
 A host that sets `with_click` declares `EV_MARK_CLICKED` in its FSM. It is off
 when omitted, so a host that does not ask for it has nothing to declare.
 
-**A datum says its `state`, never its colour.** The states are `ok`, `warn`,
-`down`, `info` and `none`, and each has one colour in every chart of every app
+**A datum says its `state`, never its color.** The states are `ok`, `warn`,
+`down`, `info` and `none`, and each has one color in every chart of every app
 (`yui_chart_ink.js`). An item with no state takes its place in the palette of
-the uPlot charts. `color` (any css colour) is for the case no state covers.
+the uPlot charts. `color` (any css color) is for the case no state covers.
 
-**The kinds of rows** take an array of records, as a topic gives them. `x` names
-the field of the X (`"tm"` when omitted, in seconds) and `series` the fields to
-draw (every numeric field when omitted):
+**The kinds of rows** take an array of records, as a topic gives them: sorted
+by X. `x` names the field of the X (`"tm"` when omitted, in seconds) and
+`series` the fields to draw (every numeric field when omitted). A line leaves
+out a row with no X or no Y:
 
 ```js
 // line: `area: true` fills under it, `last_label` writes the last value,
@@ -4681,11 +4682,11 @@ screen and not the size of its data:
   out of the screen is not painted until it comes in.
 - The mark under the pointer is drawn in a layer of its own. Moving the pointer
   paints no data again.
-- A heatmap has 16 colours, not one per value: every cell of a colour shares
+- A heatmap has 16 colors, not one per value: every cell of a color shares
   its pixel.
 
 Measured in Chromium (headless, one CPU of the development container, a plot of
-600x300 at a pixel ratio of 1; the median of 7 runs, in milliseconds):
+600x300 at a pixel ratio of 1, the median of 7 runs, in milliseconds):
 
 | Chart | First layout | Layout again | Paint | Hit test |
 |---|---|---|---|---|

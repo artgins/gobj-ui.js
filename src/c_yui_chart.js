@@ -305,11 +305,13 @@ function build_ui(gobj)
     priv.$tip = createElement2(['div', {class: 'CHART_TOOLTIP is-hidden'}, []]);
 
     priv.$plot = createElement2(
-        ['div', {class: 'CHART_PLOT', role: 'img', style: `height:${height}px;`},
+        ['div', {class: 'CHART_PLOT', style: `height:${height}px;`},
             [priv.$overlay, priv.$empty, priv.$tip]
         ]
     );
     if(title) {
+        /*  An image with no name is worse than none: only a titled plot is one  */
+        priv.$plot.setAttribute("role", "img");
         priv.$plot.setAttribute("aria-label", t(/* i18n: data */ title));
         priv.$plot.setAttribute("data-i18n-aria-label", title);
     }

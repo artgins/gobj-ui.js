@@ -259,6 +259,8 @@ function column_extent(col, n, acc)
  *  pixels of the plot, each pixel column gives its lowest
  *  and its highest value, in the order they come: the line
  *  on the screen is the same, and its cost is the width.
+ *  A row with no X or no Y is left out. Rows not sorted by X
+ *  are drawn in their order, as with no cut.
  ************************************************************/
 function line_points(x, y, n, X, Y, x0, plot_w)
 {
@@ -266,7 +268,7 @@ function line_points(x, y, n, X, Y, x0, plot_w)
         let pts = new Float32Array(2 * n);
         let len = 0;
         for(let i = 0; i < n; i++) {
-            if(y[i] === y[i]) {
+            if(y[i] === y[i] && x[i] === x[i]) {
                 pts[2 * len] = X(x[i]);
                 pts[2 * len + 1] = Y(y[i]);
                 len++;
@@ -277,30 +279,37 @@ function line_points(x, y, n, X, Y, x0, plot_w)
 
     let pts = new Float32Array(4 * (Math.ceil(plot_w) + 2));
     let len = 0;
-    let bucket = -1;
+    let bucket = null;
     let lo = 0;
     let hi = 0;
     let lo_i = -1;
     let hi_i = -1;
     let px = 0;
+    let put = function(py) {
+        if(2 * len + 2 > pts.length) {
+            /*  Rows not sorted by X come back to a pixel already passed  */
+            let more = new Float32Array(2 * pts.length);
+            more.set(pts);
+            pts = more;
+        }
+        pts[2 * len] = px;
+        pts[2 * len + 1] = py;
+        len++;
+    };
     let flush = function() {
-        if(bucket < 0 || lo_i < 0) {
+        if(lo_i < 0) {
             return;
         }
         let first = (lo_i <= hi_i)? lo : hi;
         let second = (lo_i <= hi_i)? hi : lo;
-        pts[2 * len] = px;
-        pts[2 * len + 1] = Y(first);
-        len++;
+        put(Y(first));
         if(second !== first) {
-            pts[2 * len] = px;
-            pts[2 * len + 1] = Y(second);
-            len++;
+            put(Y(second));
         }
     };
     for(let i = 0; i < n; i++) {
         let v = y[i];
-        if(v !== v) {
+        if(v !== v || x[i] !== x[i]) {
             continue;
         }
         let xp = X(x[i]);

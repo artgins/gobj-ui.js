@@ -23,25 +23,36 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   (`yui_chart_kinds.js`, `yui_chart_scene.js`). The chart paints a small scene
   as SVG and a large one on a canvas, finds the mark under the pointer, and
   follows the theme and the language (`yui_chart_ink.js`: a datum says its
-  `state`, and a state has one colour in every chart).
-- Speed: a line of more points than pixels is cut to the lowest and the highest
-  of each pixel; many items are one mark, and past 5,000 their pixels are
-  written in a buffer; the paint is done once per frame of the browser, and not
-  at all for a chart out of the screen; the mark under the pointer is in a
+  `state`, and a state has one color in every chart).
+- Speed. A line of more points than pixels is cut to the lowest and the
+  highest of each pixel. Many items are one mark, and past 5,000 their pixels
+  are written in a buffer. The paint is done once per frame of the browser, and
+  not at all for a chart out of the screen. The mark under the pointer is in a
   layer of its own. Measured in Chromium, a plot of 600x300: a line of
   1,000,000 rows lays out again in 8.6 ms and paints in 9.5 ms, 100,000 dots
   paint in 4.1 ms, a heatmap of 1,000,000 cells in 26.4 ms. The table is in
   the README.
 - New keys for an app that mounts `c_yui_chart.js`: `maximum`, `minimum`,
   `median`, `first quartile`, `third quartile`, `target` (and `no data` and
-  `value`, which the library already asked for).
+  `value`, which the library already asked for). An app that does not mount it
+  needs no new key.
 - Demo: the chapter `/charts`, a tile per kind, and five charts that show the
   cost (one fed twenty times a second, 200,000 rows, 100,000 dots, 40,000 cells,
   10,000 nodes).
-- Test: `src/yui_chart_kinds.test.js` (every kind lays out its sample in three
-  sizes of box; a line of a million rows is cut to the pixels of its plot and
-  keeps its lowest and its highest; many items are one mark; a datum is plain
-  json) and `src/c_yui_chart.wiring.test.js` (the gclass through its FSM).
+- A line leaves out a row with no X, as it leaves out a row with no Y. Rows not
+  sorted by X are drawn in their order. In the first draft of this release,
+  such rows in a long line gave a count of points larger than the buffer that
+  held them, and the painter read past its end.
+- The plot is an image (`role="img"`) only when it has a title, which is its
+  name. A chart with no title has no role and no `aria-label`.
+- Dependencies: `acorn` ^8.19.2. For development: `jsdom` ^31.3.0 and `vite`
+  ^8.4.4. The demo: `i18next` ^27.2.16, `playwright` ^1.66.1, `vite` ^8.4.4.
+- Test: `src/yui_chart_kinds.test.js` and `src/c_yui_chart.wiring.test.js`.
+  Every kind lays out its sample in three sizes of box. A line of a million
+  rows is cut to the pixels of its plot and keeps its lowest and its highest. A
+  row with no X, and rows not sorted by X, give only real points. Many items
+  are one mark. A datum is plain json. The gclass is driven through its FSM, and
+  a chart with no title has no role.
   Checked in Chromium on the demo, on both schemes and at pixel ratios of 1,
   1.5 and 2: no error in the console.
 

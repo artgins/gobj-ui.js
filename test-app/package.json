@@ -14,7 +14,7 @@
         "@yuneta/gobj-js": "file:../../gobj-js",
         "@yuneta/gobj-ui": "file:..",
         "bulma": "^1.0.4",
-        "i18next": "^27.2.11",
+        "i18next": "^27.2.16",
         "luxon": "^3.7.2",
         "tabulator-tables": "^6.7.1",
         "tom-select": "^2.7.0"
@@ -22,8 +22,8 @@
     "devDependencies": {
         "@rollup/plugin-terser": "^1.1.0",
         "@vitest/coverage-v8": "^5.1.2",
-        "playwright": "^1.65.2",
-        "vite": "^8.4.2",
+        "playwright": "^1.66.1",
+        "vite": "^8.4.4",
         "vitest": "^5.1.2"
     }
 }

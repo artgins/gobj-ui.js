@@ -140,6 +140,16 @@ describe("C_YUI_CHART", () => {
         expect(errors()).toEqual([]);
     });
 
+    test("a chart with no title is no image with no name", async () => {
+        make_chart({kind: "bars"});
+        await settle();
+        let $plot = $box.querySelector(".CHART_PLOT");
+        expect($plot.hasAttribute("role")).toBe(false);
+        expect($plot.hasAttribute("aria-label")).toBe(false);
+        expect($box.querySelector(".CHART_HEAD")).toBe(null);
+        expect(errors()).toEqual([]);
+    });
+
     test("EV_LOAD_DATA makes the scene, EV_CLEAR takes it away", async () => {
         make_chart({kind: "bars"});
         gobj_send_event(chart, "EV_LOAD_DATA", {data: [{label: "a", value: 3}, {label: "b", value: 5}]}, host);

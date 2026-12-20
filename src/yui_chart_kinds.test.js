@@ -21,6 +21,7 @@ import {
     nice_ticks,
     squarify,
     five_numbers,
+    line_points,
 } from "./yui_chart_kinds.js";
 import {yui_scene_count, yui_scene_hit} from "./yui_chart_scene.js";
 import {yui_chart_ink} from "./yui_chart_ink.js";
@@ -123,6 +124,38 @@ describe("the cost of a chart is its size on the screen", () => {
         /*  y = 8 is 100 and y = 182 is 0 in a plot of 200px  */
         expect(top).toBeLessThan(8.5);
         expect(bottom).toBeGreaterThan(181.5);
+    });
+
+    test("a row with no X is left out of a line, cut or not", () => {
+        for(let n of [100, 5000]) {
+            let x = new Float64Array(n);
+            let y = new Float64Array(n);
+            for(let i = 0; i < n; i++) {
+                x[i] = (i % 10 === 3)? NaN : i;
+                y[i] = i % 7;
+            }
+            let line = line_points(x, y, n, (v) => v / n * 100, (v) => v, 0, 100);
+            expect(line.n).toBeGreaterThan(0);
+            for(let i = 0; i < 2 * line.n; i++) {
+                expect(Number.isFinite(line.pts[i])).toBe(true);
+            }
+        }
+    });
+
+    test("rows not sorted by X never read past the points of the cut", () => {
+        let n = 5000;
+        let x = new Float64Array(n);
+        let y = new Float64Array(n);
+        for(let i = 0; i < n; i++) {
+            x[i] = (i % 2)? i : n - i;
+            y[i] = i % 7;
+        }
+        let line = line_points(x, y, n, (v) => v / n * 100, (v) => v, 0, 100);
+        expect(line.n).toBeGreaterThan(204);
+        expect(2 * line.n).toBeLessThanOrEqual(line.pts.length);
+        for(let i = 0; i < 2 * line.n; i++) {
+            expect(Number.isFinite(line.pts[i])).toBe(true);
+        }
     });
 
     test("the columns of the rows are worked out once per data", () => {
