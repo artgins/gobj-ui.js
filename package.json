@@ -3,12 +3,12 @@
   "version": "7.34.8",
   "license": "MIT",
   "type": "module",
-  "main": "dist/gobj-ui.cjs.js",
+  "main": "dist/gobj-ui.cjs",
   "module": "dist/gobj-ui.es.js",
   "exports": {
     ".": {
       "import": "./dist/gobj-ui.es.js",
-      "require": "./dist/gobj-ui.cjs.js"
+      "require": "./dist/gobj-ui.cjs"
     },
     "./index.js": "./index.js",
     "./vite-plugin-yuneta-html.js": "./vite-plugin-yuneta-html.js",
@@ -18,7 +18,7 @@
   "files": [
     "THIRD-PARTY-NOTICES",
     "dist/gobj-ui.es.js",
-    "dist/gobj-ui.cjs.js",
+    "dist/gobj-ui.cjs",
     "index.js",
     "src/",
     "vite-plugin-yuneta-html.js",

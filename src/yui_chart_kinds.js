@@ -75,12 +75,13 @@ const FONT_SMALL = 10;
 const FONT_NORMAL = 11;
 const CHAR_W = 0.56;        /*  the mean width of a character, in its size  */
 
-/*  The most a chart whose size comes from its data takes: the days of a
- *  calendar (ten years) and the cells of a heatmap. Over it the kind throws,
- *  and the chart says it: one date of the year 20226 asked for 6.6 million
- *  days.  */
+/*  The most a chart whose size comes from its data or its options takes: the
+ *  days of a calendar (ten years), the cells of a heatmap and the classes of
+ *  a histogram. Over it the kind throws, and the chart says it: one date of
+ *  the year 20226 asked for 6.6 million days.  */
 const CALENDAR_DAYS_MAX = 3700;
 const HEATMAP_CELLS_MAX = 4000000;
+const HISTOGRAM_BINS_MAX = 10000;
 
 /*  The kinds, by name  */
 const KINDS = {};
@@ -854,10 +855,14 @@ function layout_bars(items, o, box, env)
 }
 
 /************************************************************
- *  histogram: numbers, counted here in `bins` classes.
+ *  histogram: numbers, counted here in `bins` classes,
+ *  HISTOGRAM_BINS_MAX at most.
  ************************************************************/
 function layout_histogram(values, o, box, env)
 {
+    if(o.bins > HISTOGRAM_BINS_MAX) {
+        throw new Error(`${o.bins} classes: a histogram takes ${HISTOGRAM_BINS_MAX}`);
+    }
     let memo = env.memo || {};
     let key = `${o.bins}|${o.min}|${o.max}|${values.length}`;
     if(!memo.hist || memo.hist_key !== key) {

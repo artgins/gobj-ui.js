@@ -235,6 +235,14 @@ describe("a bad datum costs nothing", () => {
         expect(Date.now() - before).toBeLessThan(50);
     });
 
+    test("a histogram of too many classes is refused before they are made", () => {
+        let kind = yui_chart_kind("histogram");
+        let box = {w: 600, h: 140};
+        expect(kind.layout([1, 2, 3], {bins: 10000}, box, env_of()).length).toBeGreaterThan(0);
+        expect(() => kind.layout([1, 2, 3], {bins: 10001}, box, env_of())).toThrow(/10001.*10000/);
+        expect(() => kind.layout([1, 2, 3], {bins: 1e9}, box, env_of())).toThrow(/1000000000.*10000/);
+    });
+
     test("a calendar of ten years is drawn", () => {
         let marks = yui_chart_kind("calendar").layout(
             [{date: "2017-01-01", value: 1}, {date: "2026-12-31", value: 3}], {}, {w: 600, h: 140}, env_of()

@@ -4606,7 +4606,7 @@ gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{tm: 1766220000, cpu: 41}]}, go
 {kind: "bars"}                  data: [{label: "auth", value: 95, state: "warn"}]
 {kind: "bars", options: {horizontal: true}}
 {kind: "histogram", options: {bins: 24}}
-                                data: [41, 57, 212, 63]       // counted in classes here
+                                data: [41, 57, 212, 63]       // counted in classes here: 10,000 at most
 {kind: "donut", options: {inner: 0.6}}                        // inner: 0 is a pie
                                 data: [{label: "db", value: 480}, {label: "logs", value: 290}]
 {kind: "treemap"}               data: [{label: "db", value: 480}]

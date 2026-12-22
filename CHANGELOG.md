@@ -23,6 +23,12 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 - The box beside the pointer of a uPlot chart writes its lines again only when
   the text changes. A move of the mouse took 118 to 687 us, and takes 10 to
   45 us now.
+- `C_YUI_CHART`: a histogram takes 10,000 classes (`bins`) at most. Over the
+  limit the chart shows "no data" and logs why.
+- The CommonJS bundle is `dist/gobj-ui.cjs`. The package is `"type": "module"`,
+  so node read `gobj-ui.cjs.js` as an ES module, and a `require()` of the
+  package threw *"exports is not defined in ES module scope"*. The `import` of
+  the package does not change.
 - The tables of a treedb order a text pkey 20 times faster (10,000 ids: 472 ms
   became 23 ms). They were slow since 7.34.0. The order is the same.
 
