@@ -5,6 +5,27 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## Unreleased
+
+- **`C_YUI_CHART`: a calendar takes 3,700 days at most, and a heatmap
+  4,000,000 cells.** Over the limit the chart shows "no data" and logs why. In
+  7.34.8, one date with a digit too many (`20226-12-20`) made 6.6 million days
+  at each layout.
+- `C_YUI_CHART`: a chart that cannot draw its data logs the cause once. In
+  7.34.8 it wrote an ERROR at each frame while the bad row stayed in the window.
+- `C_YUI_CHART`: a state, a color or an id with the name of a property of every
+  object (`constructor`) is a name like any other. A heatmap row that is not a
+  list is a row with no value.
+- `C_YUI_CHART`: the formatters of numbers and moments are made once for each
+  language. They took 156 us of each layout, and take less than 1 us now.
+- `C_YUI_UPLOT`: a series with texts in place of numbers logs one ERROR with
+  the count. Up to 7.34.8 it logged one for each value.
+- The box beside the pointer of a uPlot chart writes its lines again only when
+  the text changes. A move of the mouse took 118 to 687 us, and takes 10 to
+  45 us now.
+- The tables of a treedb order a text pkey 20 times faster (10,000 ids: 472 ms
+  became 23 ms). They were slow since 7.34.0. The order is the same.
+
 ## 7.34.8 (2026-12-20)
 
 - New: `C_YUI_CHART`, one gclass for the charts of a dashboard, the ones that
