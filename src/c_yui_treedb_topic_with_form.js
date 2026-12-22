@@ -2178,10 +2178,15 @@ function file_cell_ids(value)
  *  "x@7.32.4-1" before "x@7.32.11-1". Not Tabulator's own
  *  "alphanum": it compares two values that look like numbers
  *  as decimals, so "1.10" came before "1.9".
+ *
+ *  One collator for all: localeCompare() with options sets one
+ *  up at each comparison, twenty times the cost of the order.
  ************************************************************/
+const NATURAL_COLLATOR = new Intl.Collator(undefined, {numeric: true});
+
 function natural_sorter(a, b)
 {
-    return String(a ?? "").localeCompare(String(b ?? ""), undefined, {numeric: true});
+    return NATURAL_COLLATOR.compare(String(a ?? ""), String(b ?? ""));
 }
 
 function file_cell_formatter(cell, formatterParams, onRendered)
