@@ -5,7 +5,7 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased
+## 7.34.9 (2026-12-22)
 
 - **`C_YUI_CHART`: a calendar takes 3,700 days at most, and a heatmap
   4,000,000 cells.** Over the limit the chart shows "no data" and logs why. In
@@ -31,6 +31,7 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   the package does not change.
 - The tables of a treedb order a text pkey 20 times faster (10,000 ids: 472 ms
   became 23 ms). They were slow since 7.34.0. The order is the same.
+- Development dependencies: gobj-js 7.34.2 and vite 8.4.5.
 
 ## 7.34.8 (2026-12-20)
 
