@@ -24,7 +24,7 @@ import {
     line_points,
 } from "./yui_chart_kinds.js";
 import {yui_scene_count, yui_scene_hit} from "./yui_chart_scene.js";
-import {yui_chart_ink} from "./yui_chart_ink.js";
+import {yui_chart_ink, yui_chart_color} from "./yui_chart_ink.js";
 import {CHART_SAMPLES, cpu_rows, scatter_items, grid_items} from "../test-app/src/chart_samples.js";
 
 const SAMPLES = CHART_SAMPLES.flatMap((section) => section.charts);
@@ -167,6 +167,30 @@ describe("the cost of a chart is its size on the screen", () => {
         expect(env.memo.cols).toBe(cols);
     });
 
+    test("the formatters of a language are made once, and each language has its own", () => {
+        let moment = 1766188800;
+        env_of({decimals: 1});
+        yui_chart_env(yui_chart_ink(), "es", {decimals: 1});
+        let made = 0;
+        let NumberFormat = Intl.NumberFormat;
+        Intl.NumberFormat = function(...args) {
+            made++;
+            return new NumberFormat(...args);
+        };
+        try {
+            let en = env_of({decimals: 1});
+            let es = yui_chart_env(yui_chart_ink(), "es", {decimals: 1});
+            expect(made).toBe(0);
+            expect([en.fmt(1234.56), es.fmt(12345.67)]).toEqual(["1,234.6", "12.345,7"]);
+            expect(env_of({decimals: 0}).fmt(2.6)).toBe("3");
+            expect(made).toBe(1);
+            expect(en.fmt_time(moment, 86400 * 9)).not.toBe(es.fmt_time(moment, 86400 * 9));
+            expect(yui_chart_env(yui_chart_ink(), "not a language", {}).fmt(1)).toBe("1");
+        } finally {
+            Intl.NumberFormat = NumberFormat;
+        }
+    });
+
     test("a hundred thousand dots are one mark", () => {
         let marks = yui_chart_kind("scatter").layout(scatter_items(100000), {}, {w: 600, h: 300}, env_of());
         let dots = marks.filter((m) => m.t === "dots");
@@ -199,6 +223,75 @@ describe("the cost of a chart is its size on the screen", () => {
         expect(marks.length).toBe(1);
         expect(marks[0].n).toBe(40000);
         expect(marks[0].fills.length).toBeLessThanOrEqual(17);
+    });
+});
+
+describe("a bad datum costs nothing", () => {
+    test("a calendar of too many days is refused before it is built, with its two dates", () => {
+        let items = [{date: "2026-12-20", value: 1}, {date: "20226-12-20", value: 1}];
+        let before = Date.now();
+        expect(() => yui_chart_kind("calendar").layout(items, {}, {w: 600, h: 140}, env_of()))
+            .toThrow(/2026-12-20.*20226-12-20.*3700/);
+        expect(Date.now() - before).toBeLessThan(50);
+    });
+
+    test("a calendar of ten years is drawn", () => {
+        let marks = yui_chart_kind("calendar").layout(
+            [{date: "2017-01-01", value: 1}, {date: "2026-12-31", value: 3}], {}, {w: 600, h: 140}, env_of()
+        );
+        expect(marks[0].n).toBe(3652);
+    });
+
+    test("a heatmap of too many cells is refused before it is built", () => {
+        /*  One long row makes every row as long  */
+        let values = [];
+        for(let i = 0; i < 5000; i++) {
+            values.push([1]);
+        }
+        values.push(new Array(1000).fill(1));
+        expect(() => yui_chart_kind("heatmap").layout({values: values}, {}, {w: 600, h: 140}, env_of()))
+            .toThrow(/5001 rows of 1000/);
+    });
+
+    test("a row of a heatmap that is no list is a row with no value", () => {
+        let marks = yui_chart_kind("heatmap").layout({values: [[1, 2], null, [3, 4]]}, {}, {w: 600, h: 140}, env_of());
+        expect(marks[0].n).toBe(6);
+        expect(marks[0].d(2).value).toBe(null);
+        expect(marks[0].d(4).value).toBe(3);
+    });
+
+    test("a state named like a property of every object has no colour of its own", () => {
+        let ink = yui_chart_ink();
+        for(let state of ["constructor", "toString", "__proto__"]) {
+            expect(yui_chart_color({state: state}, 0, ink)).toBe(ink.palette[0]);
+            let kpi = yui_chart_kind("kpi").layout({value: 1, delta: 2, state: state}, {}, {w: 300, h: 140}, env_of());
+            let topology = yui_chart_kind("topology").layout(
+                {nodes: [{id: "a", state: state}, {id: "b"}], edges: [{from: "a", to: "b", state: state},
+                    {from: "constructor", to: "b"}]},
+                {}, {w: 300, h: 140}, env_of()
+            );
+            for(let mark of kpi.concat(topology)) {
+                for(let key of ["fill", "stroke"]) {
+                    if(mark[key] !== undefined) {
+                        expect(typeof mark[key]).toBe("string");
+                    }
+                }
+                for(let [name, v] of numbers_of(mark)) {
+                    expect([mark.t, name, Number.isFinite(v)]).toEqual([mark.t, name, true]);
+                }
+            }
+            /*  An edge to a node that is not there is no line  */
+            expect(topology.filter((m) => m.t === "line").length).toBe(1);
+            expect(topology.every((m) => m.t !== "line" || typeof m.x1 === "number")).toBe(true);
+        }
+    });
+
+    test("a colour of a span named like a property of every object is a colour like any other", () => {
+        let marks = yui_chart_kind("state_timeline").layout(
+            [{label: "a", spans: [{from: 0, to: 5, color: "constructor"}]}], {x_time: false}, {w: 300, h: 140}, env_of()
+        );
+        let rects = marks.find((m) => m.t === "rects");
+        expect(rects.fills[rects.fi[0]]).toBe("constructor");
     });
 });
 

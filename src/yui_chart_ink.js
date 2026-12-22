@@ -67,6 +67,24 @@ const RAMPS = {
     dark: build_ramp(RAMP_DARK),
 };
 
+/*  With no prototype: a state is data, and one named "constructor" has no
+ *  colour, like any name that is not here.  */
+function build_states(none)
+{
+    return Object.assign(Object.create(null), {
+        ok:     "#2f8f4e",
+        warn:   "#b8620a",
+        down:   "#d1344b",
+        info:   "#2f6fd0",
+        none:   none,
+    });
+}
+
+const STATES = {
+    light: build_states("#9aa1ad"),
+    dark: build_states("#6b7482"),
+};
+
 const PALETTE = YUI_UPLOT_PALETTE.map((c) => c.stroke);
 
 /************************************************************
@@ -83,13 +101,7 @@ function yui_chart_ink()
         track:      dark? "rgba(199,205,216,0.16)" : "rgba(46,51,61,0.10)",
         surface:    dark? "#14161a" : "#ffffff",
         palette:    PALETTE,
-        states: {
-            ok:     "#2f8f4e",
-            warn:   "#b8620a",
-            down:   "#d1344b",
-            info:   "#2f6fd0",
-            none:   dark? "#6b7482" : "#9aa1ad",
-        },
+        states:     dark? STATES.dark : STATES.light,
         ramp:       dark? RAMPS.dark : RAMPS.light,
         tooltip:    yui_uplot_tooltip_ink(),
     };

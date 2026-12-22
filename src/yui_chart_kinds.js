@@ -57,6 +57,9 @@
  *
  *      The README ("Charts") has an example of each.
  *
+ *      A kind that cannot draw its data throws an Error that says why:
+ *      the chart logs it once and shows "no data".
+ *
  *      Speed is part of the contract of a kind: nothing per item where
  *      a mark of many will do ("rects", "dots", "xhit"), and a series
  *      of more points than pixels is cut to the lowest and the highest
@@ -71,6 +74,13 @@ import {yui_chart_color, RAMP_STEPS} from "./yui_chart_ink.js";
 const FONT_SMALL = 10;
 const FONT_NORMAL = 11;
 const CHAR_W = 0.56;        /*  the mean width of a character, in its size  */
+
+/*  The most a chart whose size comes from its data takes: the days of a
+ *  calendar (ten years) and the cells of a heatmap. Over it the kind throws,
+ *  and the chart says it: one date of the year 20226 asked for 6.6 million
+ *  days.  */
+const CALENDAR_DAYS_MAX = 3700;
+const HEATMAP_CELLS_MAX = 4000000;
 
 /*  The kinds, by name  */
 const KINDS = {};
@@ -1501,7 +1511,7 @@ function layout_state_timeline(items, o, box, env)
     let X = (v) => x0 + (Math.min(Math.max(v, from), to) - from) / (to - from) * (x1 - x0);
     let names = ["ok", "warn", "down", "info", "none"];
     let fills = names.map((name) => ink.states[name]);
-    let custom = {};
+    let custom = Object.create(null);   /*  the colours are data: no prototype  */
     let spans = [];
     for(let i = 0; i < n; i++) {
         let list = items[i].spans || [];
@@ -1559,7 +1569,7 @@ function layout_state_timeline(items, o, box, env)
 
 /************************************************************
  *  calendar: a cell per day, a column per week, from the
- *  first date to the last.
+ *  first date to the last (CALENDAR_DAYS_MAX days at most).
  ************************************************************/
 function layout_calendar(items, o, box, env)
 {
@@ -1590,15 +1600,20 @@ function layout_calendar(items, o, box, env)
     if(!(cal.last >= cal.first)) {
         return [];
     }
+    if(cal.last - cal.first + 1 > CALENDAR_DAYS_MAX) {
+        let date_of = (day) => String(cal.days[day].date).slice(0, 20);
+        throw new Error(`the dates go from ${date_of(cal.first)} to ${date_of(cal.last)}, ` +
+            `${cal.last - cal.first + 1} days: a calendar takes ${CALENDAR_DAYS_MAX}`);
+    }
     /*  Weeks from Monday: day 0 (1970-01-01) was a Thursday  */
     let weekday = (day) => ((day + 3) % 7 + 7) % 7;
     let start = cal.first - weekday(cal.first);
+    let count = cal.last - start + 1;
     let weeks = Math.floor((cal.last - start) / 7) + 1;
     let size = Math.max(2, Math.min((box.w - 4) / weeks, (box.h - 18) / 7, 18));
     let gap = size >= 6? 1.5 : (size >= 3? 1 : 0);
     let ox = 2 + (box.w - 4 - weeks * size) / 2;
     let oy = 14;
-    let count = cal.last - start + 1;
     let g = new Float32Array(4 * count);
     let fi = new Uint8Array(count);
     let day_of = new Int32Array(count);
@@ -1823,19 +1838,24 @@ function layout_bullet(data, o, box, env)
 /************************************************************
  *  heatmap: a cell per row and column, its value as a step
  *  of the ramp, or as the state of `thresholds`
- *  ([{upto, state}]). A million cells are one mark.
+ *  ([{upto, state}]). A million cells are one mark, and
+ *  HEATMAP_CELLS_MAX are the most it takes.
  ************************************************************/
 function layout_heatmap(data, o, box, env)
 {
     let ink = env.ink;
-    let values = Array.isArray(data.values)? data.values : [];
+    /*  A row that is no list is a row with no value  */
+    let values = (Array.isArray(data.values)? data.values : []).map((row) => Array.isArray(row)? row : []);
     let nr = values.length;
     let nc = 0;
     for(let i = 0; i < nr; i++) {
-        nc = Math.max(nc, Array.isArray(values[i])? values[i].length : 0);
+        nc = Math.max(nc, values[i].length);
     }
     if(nr < 1 || nc < 1) {
         return [];
+    }
+    if(nr * nc > HEATMAP_CELLS_MAX) {
+        throw new Error(`${nr} rows of ${nc} cells: a heatmap takes ${HEATMAP_CELLS_MAX} cells`);
     }
     let memo = env.memo || {};
     if(!memo.heat || memo.heat.nr !== nr || memo.heat.nc !== nc) {
@@ -2010,7 +2030,7 @@ function layout_radar(data, o, box, env)
  ************************************************************/
 function flow_depths(ids, pairs)
 {
-    let depth = {};
+    let depth = Object.create(null);    /*  the ids are data: no prototype  */
     ids.forEach((id) => {
         depth[id] = 0;
     });
@@ -2058,7 +2078,7 @@ function layout_topology(data, o, box, env)
     });
     let pad_x = 34;
     let pad_y = 20;
-    let pos = {};
+    let pos = Object.create(null);      /*  the ids are data: no prototype  */
     for(let col = 0; col < layers.length; col++) {
         let layer = layers[col] || [];
         for(let i = 0; i < layer.length; i++) {
@@ -2103,8 +2123,8 @@ function layout_sankey(data, o, box, env)
     }
     let ids = nodes.map((nd) => nd.id);
     let depth = flow_depths(ids, links.map((l) => [l.from, l.to]));
-    let flow_in = {};
-    let flow_out = {};
+    let flow_in = Object.create(null);  /*  the ids are data: no prototype  */
+    let flow_out = Object.create(null);
     ids.forEach((id) => {
         flow_in[id] = 0;
         flow_out[id] = 0;
@@ -2139,7 +2159,7 @@ function layout_sankey(data, o, box, env)
     let last_w = Math.min(box.w * 0.25, text_w(longest((layers[layers.length - 1] || []).map((it) => String(it.node.label || it.node.id))), FONT_SMALL) + 8);
     let x0 = 2;
     let x1 = box.w - 2 - node_w - last_w;
-    let place = {};
+    let place = Object.create(null);    /*  the ids are data: no prototype  */
     let marks = [];
     layers.forEach((layer, col) => {
         let total = node_gap * (layer.length - 1);
@@ -2260,6 +2280,44 @@ function yui_chart_kind_names()
 }
 
 /************************************************************
+ *  How a number and a moment are written in a language: four
+ *  Intl formatters, made once per language and decimals. They
+ *  cost some 0.15 ms to make, and a chart that is fed asks
+ *  for its environment at each frame. The offset of the time
+ *  zone is in the key: a formatter keeps the zone it was made
+ *  in, and the machine can move to another.
+ ************************************************************/
+const FORMATS = new Map();
+
+function formats_of(lang, decimals)
+{
+    let key = `${lang}|${decimals}|${new Date().getTimezoneOffset()}`;
+    let formats = FORMATS.get(key);
+    if(formats) {
+        return formats;
+    }
+    try {
+        formats = {
+            number: new Intl.NumberFormat(lang, {maximumFractionDigits: decimals}),
+            clock: new Intl.DateTimeFormat(lang, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"}),
+            day: new Intl.DateTimeFormat(lang, {day: "numeric", month: "short"}),
+            moment: new Intl.DateTimeFormat(lang, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+                                                   second: "2-digit", hourCycle: "h23"}),
+        };
+    } catch(e) {
+        let clock = new Intl.DateTimeFormat(undefined, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+        formats = {
+            number: new Intl.NumberFormat(undefined, {maximumFractionDigits: decimals}),
+            clock: clock,
+            day: new Intl.DateTimeFormat(undefined, {day: "numeric", month: "short"}),
+            moment: clock,
+        };
+    }
+    FORMATS.set(key, formats);
+    return formats;
+}
+
+/************************************************************
  *  The environment of a layout: the ink, and how a number
  *  and a moment are written in a language.
  *
@@ -2268,24 +2326,8 @@ function yui_chart_kind_names()
  ************************************************************/
 function yui_chart_env(ink, language, o)
 {
-    let lang = language || undefined;
     let decimals = (o && is_number(o.decimals))? o.decimals : 2;
-    let number = null;
-    let clock = null;
-    let day = null;
-    let moment = null;
-    try {
-        number = new Intl.NumberFormat(lang, {maximumFractionDigits: decimals});
-        clock = new Intl.DateTimeFormat(lang, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-        day = new Intl.DateTimeFormat(lang, {day: "numeric", month: "short"});
-        moment = new Intl.DateTimeFormat(lang, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-                                                second: "2-digit", hourCycle: "h23"});
-    } catch(e) {
-        number = new Intl.NumberFormat(undefined, {maximumFractionDigits: decimals});
-        clock = new Intl.DateTimeFormat(undefined, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-        day = new Intl.DateTimeFormat(undefined, {day: "numeric", month: "short"});
-        moment = clock;
-    }
+    let {number, clock, day, moment} = formats_of(language || undefined, decimals);
     return {
         ink: ink,
         memo: {},

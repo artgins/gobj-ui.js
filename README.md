@@ -4308,7 +4308,9 @@ uPlot's columns, so a host that sent it the whole history with each new row
 (a monitor: a row per second, the last fifteen minutes) built those columns
 again every second. `EV_APPEND_DATA {rows, drop}` takes `drop` points off the
 front of what the chart holds and adds `rows` at the end, their values put
-through the rule of `EV_LOAD_DATA` (`"on"`/`"off"` are 1/0, `null` is a gap):
+through the rule of `EV_LOAD_DATA` (`"on"`/`"off"` are 1/0, `null` is a gap,
+any other text is 0 and an ERROR, one for each series and not one for each
+value):
 
 ```js
 gobj_send_event(chart, "EV_LOAD_DATA", rows, gobj);         // once: the history
@@ -4622,6 +4624,7 @@ gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{tm: 1766220000, cpu: 41}]}, go
                                 data: [{label: "db", spans: [{from: 1766188800, to: 1766219800, state: "ok"},
                                                              {from: 1766219800, to: 1766225800, state: "down"}]}]
 {kind: "calendar"}              data: [{date: "2026-12-20", value: 31}]
+                                // from the first date to the last: 3,700 days at most
 ```
 
 **The kinds of one object:**
@@ -4634,6 +4637,7 @@ gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{tm: 1766220000, cpu: 41}]}, go
 {kind: "bullet"}                data: {label: "Q4", value: 230, target: 252, ranges: [112, 196], max: 280}
 {kind: "heatmap"}               data: {rows: ["node 1"], cols: ["00 h", "06 h"], values: [[0.2, 0.55]]}
                                 // options.thresholds: [{upto: 0.4, state: "info"}, ...]; with none, a ramp
+                                // as many columns as the longest row: 4,000,000 cells at most
 {kind: "radar", options: {max: 100}}
                                 data: {axes: ["cpu", "memory", "disk"], series: [{label: "today", values: [72, 64, 48]}]}
 {kind: "topology"}              data: {nodes: [{id: "api", state: "warn"}], edges: [{from: "gateway", to: "api", state: "ok"}]}
@@ -4665,6 +4669,29 @@ yui_chart_register_kind("thermometer", {
 The `d` of a mark is its datum: what the box beside the pointer shows (`label`,
 and `text` or `rows`) and what `EV_MARK_CLICKED` carries. It is plain json.
 
+**A kind that cannot draw its data throws an `Error` that says why.** The chart
+shows "no data" and writes ONE error in the log. It writes the same cause again
+only after a scene that was drawn. A chart that is fed is laid out at each
+frame, so a bad row in its window does not write an error at each frame. The
+calendar and the heatmap do this over their limits. One date with a digit too
+many gives:
+
+```text
+deploys: cannot lay out the 'calendar': Error: the dates go from 2026-12-20 to
+20226-12-20, 6647414 days: a calendar takes 3700
+```
+
+A kind of an app does it in the same way:
+
+```js
+layout: (data, options, box, env) => {
+    if(!(data.value >= 0)) {
+        throw new Error("the value is not a number from 0 up");
+    }
+    return [{t: "rect", x: 0, y: 0, w: box.w * data.value, h: box.h, fill: env.ink.palette[0]}];
+}
+```
+
 **Speed is part of the contract.** What makes a chart cost its size on the
 screen and not the size of its data:
 
@@ -4677,6 +4704,8 @@ screen and not the size of its data:
 - A scene of up to 400 things is painted as SVG (sharp at any zoom, printable),
   a larger one on a canvas. A chart fed with `EV_APPEND_DATA` is always a canvas.
   The attribute `engine` (`"svg"`, `"canvas"`) forces one.
+- The formatters of the numbers and the moments are made once for each
+  language. They cost more than the layout of a small chart (0.15 ms).
 - Every change asks for a paint, and the paint is done once, in the next frame
   of the browser: twenty `EV_APPEND_DATA` in a frame are one layout. A chart
   out of the screen is not painted until it comes in.

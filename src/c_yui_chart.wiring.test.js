@@ -81,9 +81,19 @@ beforeAll(async () => {
     });
     yui_chart_register_kind("test_throws", {
         data: "object",
-        layout: () => {
-            throw new Error("boom");
+        layout: (data, o) => {
+            throw new Error(o.why || "boom");
         },
+    });
+    /*  A kind that cannot draw a row with no value, and names the row  */
+    yui_chart_register_kind("test_live", {
+        data: "rows",
+        layout: (rows, o, box, env) => rows.map((row, i) => {
+            if(row.v === null) {
+                throw new Error(`row ${i} is bad`);
+            }
+            return {t: "rect", x: i * 10, y: 0, w: 8, h: 20, fill: env.ink.palette[0]};
+        }),
     });
     gclass_create("C_TEST_CHART_YUNO", [], [["ST_IDLE", []]], {}, 0, [SDATA_END()], {}, 0, 0, 0, 0);
     gclass_create(
@@ -249,6 +259,53 @@ describe("C_YUI_CHART", () => {
         gobj_send_event(chart, "EV_SET_OPTIONS", {kind: "bars"}, host);
         await settle();
         expect(errors().some((m) => /the data of a 'bars' is an array/.test(m))).toBe(true);
+    });
+
+    test("a bad row in a live window is ONE error, not one a frame, until the chart is drawn again", async () => {
+        make_chart({kind: "test_live", options: {max_rows: 4}});
+        gobj_send_event(chart, "EV_LOAD_DATA", {data: [{v: 1}]}, host);
+        await settle();
+        expect(errors()).toEqual([]);
+
+        /*  The bad row comes in, and stays for three frames  */
+        for(let v of [null, 2, 3, 4]) {
+            gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{v: v}]}, host);
+            await settle();
+        }
+        expect(errors().length).toBe(1);
+        expect(errors()[0]).toMatch(/cannot lay out the 'test_live'.*row 1 is bad/);
+        expect($box.querySelector(".CHART_EMPTY").classList.contains("is-hidden")).toBe(false);
+
+        /*  It leaves the window: drawn again, and nothing more to say  */
+        gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{v: 5}]}, host);
+        await settle();
+        expect($box.querySelector(".CHART_EMPTY").classList.contains("is-hidden")).toBe(true);
+        expect(errors().length).toBe(1);
+
+        /*  Another bad row after a good scene is said  */
+        gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{v: null}]}, host);
+        await settle();
+        expect(errors().length).toBe(2);
+    });
+
+    test("another cause is said, though the chart was not drawn in between", async () => {
+        make_chart({kind: "test_throws", data: {value: 1}});
+        await settle();
+        gobj_send_event(chart, "EV_SET_OPTIONS", {options: {why: "bang"}}, host);
+        await settle();
+        gobj_send_event(chart, "EV_LOAD_DATA", {data: {value: 2}}, host);
+        await settle();
+        expect(errors().map((m) => m.replace(/.*Error: /, ""))).toEqual(["boom", "bang"]);
+    });
+
+    test("a calendar with a date of the year 20226 says so, and shows no data", async () => {
+        make_chart({kind: "calendar", data: [{date: "2026-12-20", value: 1}, {date: "20226-12-20", value: 1}]});
+        await settle();
+        gobj_send_event(chart, "EV_THEME", {}, chart);
+        await settle();
+        expect(errors().length).toBe(1);
+        expect(errors()[0]).toMatch(/cannot lay out the 'calendar'.*20226-12-20/);
+        expect($box.querySelector(".CHART_EMPTY").classList.contains("is-hidden")).toBe(false);
     });
 
     test("its DOM goes with it", async () => {
