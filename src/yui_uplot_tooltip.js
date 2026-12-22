@@ -59,10 +59,14 @@
  *      yui_uplot_ink.js), read each time the box is drawn: the text
  *      clears 4.5:1 on both schemes. No transition.
  *
+ *      The box is written and measured only when what it says changes:
+ *      a move of the mouse over one point changes only its place.
+ *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
 import {yui_uplot_tooltip_ink} from "./yui_uplot_ink.js";
+import {yui_is_dark} from "./yui_theme.js";
 
 /*  Pixels between the pointer and the box.  */
 const GAP = 12;
@@ -70,8 +74,8 @@ const GAP = 12;
 /*  The text of no value.  */
 const NO_VALUE = "–";
 
-/*  The box of each chart. A plugin object can be given to more than
- *  one chart.  */
+/*  The box of each chart, with what it shows (box_of). A plugin object
+ *  can be given to more than one chart.  */
 const __boxes__ = new WeakMap();
 
 /************************************************************
@@ -252,15 +256,28 @@ function yui_uplot_tooltip_keep(rows, fits)
 }
 
 /************************************************************
- *  The box of `u`, made the first time.
+ *  The box of `u`, made the first time, with what it shows:
+ *
+ *      {
+ *          box, $head, $more,
+ *          rows: [{$row, $mark, $label, $value, ...}, ...]
+ *          says    what the box says, and in what room: the same,
+ *                  and only its place changes
+ *          w, h    its size, measured when `says` changed
+ *          fit     {of, fits}: the rows that fit, for the same rows
+ *                  in the same room
+ *      }
+ *
+ *  The cursor moves with each pixel of the mouse, and the box
+ *  was made again and measured at each move.
  ************************************************************/
 function box_of(u)
 {
-    let box = __boxes__.get(u);
-    if(box) {
-        return box;
+    let tip = __boxes__.get(u);
+    if(tip) {
+        return tip;
     }
-    box = document.createElement("div");
+    let box = document.createElement("div");
     box.className = "UPLOT_TOOLTIP yui-uplot-tooltip";
     box.setAttribute("aria-hidden", "true");
     let st = box.style;
@@ -277,24 +294,29 @@ function box_of(u)
     st.fontVariantNumeric = "tabular-nums";
     st.overflow = "hidden";
     st.transition = "none";
+
+    let $head = document.createElement("div");
+    $head.className = "UPLOT_TOOLTIP_HEAD";
+    box.appendChild($head);
+
+    let $more = document.createElement("div");
+    $more.className = "UPLOT_TOOLTIP_MORE";
+
     u.over.appendChild(box);
-    __boxes__.set(u, box);
-    return box;
+    tip = {box: box, $head: $head, $more: $more, rows: [], says: "", w: 0, h: 0, fit: null};
+    __boxes__.set(u, tip);
+    return tip;
 }
 
 /************************************************************
- *  A line of the box.
+ *  A line of the box, empty.
  ************************************************************/
-function row_element(row)
+function row_element()
 {
     let $row = document.createElement("div");
     $row.className = "UPLOT_TOOLTIP_ROW";
     $row.style.display = "flex";
     $row.style.alignItems = "center";
-    if(row.nearest) {
-        $row.className += " UPLOT_TOOLTIP_NEAREST";
-        $row.style.fontWeight = "600";
-    }
 
     let $mark = document.createElement("span");
     $mark.className = "UPLOT_TOOLTIP_MARK";
@@ -303,7 +325,6 @@ function row_element(row)
     $mark.style.height = "10px";
     $mark.style.marginRight = "6px";
     $mark.style.borderRadius = "2px";
-    $mark.style.background = row.color;
 
     let $label = document.createElement("span");
     $label.className = "UPLOT_TOOLTIP_LABEL";
@@ -311,56 +332,121 @@ function row_element(row)
     $label.style.minWidth = "0";
     $label.style.overflow = "hidden";
     $label.style.textOverflow = "ellipsis";
-    $label.textContent = row.label;
 
     let $value = document.createElement("span");
     $value.className = "UPLOT_TOOLTIP_VALUE";
     $value.style.flex = "none";
     $value.style.marginLeft = "12px";
     $value.style.textAlign = "right";
-    $value.textContent = row.value;
 
     $row.appendChild($mark);
     $row.appendChild($label);
     $row.appendChild($value);
-    return $row;
+    return {$row: $row, $mark: $mark, $label: $label, $value: $value,
+            label: "", value: "", color: "", nearest: false};
 }
 
 /************************************************************
- *  Write the box: its head, its rows, and the "+N" line.
+ *  Write a line: only what is not what it says already.
  ************************************************************/
-function fill_box(box, head, rows, more, ink)
+function write_row(line, row)
 {
-    box.replaceChildren();
+    if(line.label !== row.label) {
+        line.label = row.label;
+        line.$label.textContent = row.label;
+    }
+    if(line.value !== row.value) {
+        line.value = row.value;
+        line.$value.textContent = row.value;
+    }
+    if(line.color !== row.color) {
+        line.color = row.color;
+        line.$mark.style.background = row.color;
+    }
+    if(line.nearest !== row.nearest) {
+        line.nearest = row.nearest;
+        line.$row.className = "UPLOT_TOOLTIP_ROW" + (row.nearest? " UPLOT_TOOLTIP_NEAREST" : "");
+        line.$row.style.fontWeight = row.nearest? "600" : "";
+    }
+}
 
-    let $head = document.createElement("div");
-    $head.className = "UPLOT_TOOLTIP_HEAD";
-    $head.style.color = ink.muted;
-    $head.textContent = head;
-    box.appendChild($head);
+/************************************************************
+ *  Write the box: its head, its rows, and the "+N" line. The
+ *  lines it has are written over.
+ ************************************************************/
+function fill_box(tip, head, rows, more)
+{
+    tip.$head.textContent = head;
 
-    for(let row of rows) {
-        box.appendChild(row_element(row));
+    while(tip.rows.length > rows.length) {
+        tip.box.removeChild(tip.rows.pop().$row);
+    }
+    for(let i = 0; i < rows.length; i++) {
+        if(i === tip.rows.length) {
+            let line = row_element();
+            tip.rows.push(line);
+            tip.box.insertBefore(line.$row, tip.$more.parentNode? tip.$more : null);
+        }
+        write_row(tip.rows[i], rows[i]);
     }
 
     if(more > 0) {
-        let $more = document.createElement("div");
-        $more.className = "UPLOT_TOOLTIP_MORE";
-        $more.style.color = ink.muted;
-        $more.textContent = `+${more}`;
-        box.appendChild($more);
+        tip.$more.textContent = `+${more}`;
+        if(!tip.$more.parentNode) {
+            tip.box.appendChild(tip.$more);
+        }
+    } else if(tip.$more.parentNode) {
+        tip.box.removeChild(tip.$more);
     }
 }
 
 /************************************************************
- *  The size of the plot, in CSS pixels.
+ *  The size of the plot, in CSS pixels. uPlot writes it in
+ *  the style: reading it there makes the browser lay out
+ *  nothing.
  ************************************************************/
 function area_of(u)
 {
     let over = u.over;
-    let w = over.clientWidth || parseFloat(over.style.width) || 0;
-    let h = over.clientHeight || parseFloat(over.style.height) || 0;
+    let w = parseFloat(over.style.width) || over.clientWidth || 0;
+    let h = parseFloat(over.style.height) || over.clientHeight || 0;
     return {w, h};
+}
+
+/************************************************************
+ *  Write what the box says and measure it.
+ ************************************************************/
+function draw_box(tip, what, area)
+{
+    let ink = yui_uplot_tooltip_ink();
+    let box = tip.box;
+    let st = box.style;
+    st.background = ink.background;
+    st.color = ink.text;
+    st.border = `1px solid ${ink.border}`;
+    st.boxShadow = ink.shadow;
+    st.maxWidth = area.w > 0? `${area.w}px` : "";
+    tip.$head.style.color = ink.muted;
+    tip.$more.style.color = ink.muted;
+
+    let of = JSON.stringify([area.h, what.rows.map((r) => r.label)]);
+    let fit = (tip.fit && tip.fit.of === of)? tip.fit : null;
+    if(!fit) {
+        /*  Too many lines for the height of the plot: the ones that fit,
+         *  measured on the box drawn whole.  */
+        fill_box(tip, what.head, what.rows, 0);
+        fit = {of: of, fits: what.rows.length};
+        let row_h = tip.rows[0].$row.offsetHeight || 0;
+        if(row_h > 0 && area.h > 0 && box.offsetHeight > area.h) {
+            let fixed = box.offsetHeight - row_h * what.rows.length;
+            fit.fits = Math.max(1, Math.floor((area.h - fixed) / row_h));
+        }
+        tip.fit = fit;
+    }
+    let cut = yui_uplot_tooltip_keep(what.rows, fit.fits);
+    fill_box(tip, what.head, cut.rows, cut.more);
+    tip.w = box.offsetWidth;
+    tip.h = box.offsetHeight;
 }
 
 /************************************************************
@@ -371,38 +457,25 @@ function update_box(u, shown)
     if(!u.over) {
         return;
     }
-    let box = box_of(u);
+    let tip = box_of(u);
+    let st = tip.box.style;
     let what = (shown && !shown(u))? null : yui_uplot_tooltip_rows(u);
     if(!what || !what.rows.length) {
-        box.style.display = "none";
+        st.display = "none";
         return;
     }
 
-    let ink = yui_uplot_tooltip_ink();
-    let st = box.style;
-    st.background = ink.background;
-    st.color = ink.text;
-    st.border = `1px solid ${ink.border}`;
-    st.boxShadow = ink.shadow;
-
     let area = area_of(u);
-    st.maxWidth = area.w > 0? `${area.w}px` : "";
     st.display = "block";
-    fill_box(box, what.head, what.rows, 0, ink);
-
-    /*  Too many lines for the height of the plot: the ones that fit,
-     *  measured on the box drawn whole.  */
-    let row_h = (box.childNodes[1] && box.childNodes[1].offsetHeight) || 0;
-    if(row_h > 0 && area.h > 0 && box.offsetHeight > area.h) {
-        let fixed = box.offsetHeight - row_h * what.rows.length;
-        let fits = Math.max(1, Math.floor((area.h - fixed) / row_h));
-        let cut = yui_uplot_tooltip_keep(what.rows, fits);
-        fill_box(box, what.head, cut.rows, cut.more, ink);
+    let says = JSON.stringify([what.head, what.rows, area.w, area.h, yui_is_dark()]);
+    if(tip.says !== says) {
+        draw_box(tip, what, area);
+        tip.says = says;
     }
 
     let at = yui_uplot_tooltip_place(
         u.cursor.left, u.cursor.top,
-        box.offsetWidth, box.offsetHeight,
+        tip.w, tip.h,
         area.w, area.h
     );
     st.left = `${at.left}px`;
@@ -428,9 +501,9 @@ function yui_uplot_tooltip(opts)
             ],
             destroy: [
                 function(u) {
-                    let box = __boxes__.get(u);
-                    if(box) {
-                        box.remove();
+                    let tip = __boxes__.get(u);
+                    if(tip) {
+                        tip.box.remove();
                         __boxes__.delete(u);
                     }
                 }

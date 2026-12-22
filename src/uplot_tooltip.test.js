@@ -208,6 +208,64 @@ describe("the box", () => {
         expect(box.style.background).not.toBe(light);
     });
 
+    test("a move over one point writes and measures nothing: only the place changes", () => {
+        let plugin = yui_uplot_tooltip();
+        let u = fake_uplot();
+        u.over.style.width = "600px";
+        u.over.style.height = "300px";
+        plugin.hooks.setCursor[0](u);
+        let box = u.over.querySelector(".UPLOT_TOOLTIP");
+        let nodes = Array.from(box.childNodes);
+        let measured = 0;
+        Object.defineProperty(box, "offsetWidth", {configurable: true, get: () => {
+            measured++;
+            return 80;
+        }});
+        expect(box.style.left).toBe("62px");
+        u.cursor.left += 7;
+        plugin.hooks.setCursor[0](u);
+        expect(box.childNodes.length).toBe(3);
+        expect(Array.from(box.childNodes).every((node, i) => node === nodes[i])).toBe(true);
+        expect(box.style.left).toBe("69px");
+        expect(measured).toBe(0);
+    });
+
+    test("another point is written over the lines the box has", () => {
+        let plugin = yui_uplot_tooltip();
+        let u = fake_uplot();
+        plugin.hooks.setCursor[0](u);
+        let box = u.over.querySelector(".UPLOT_TOOLTIP");
+        let lines = box.querySelectorAll(".UPLOT_TOOLTIP_ROW");
+        let made = 0;
+        let create = document.createElement;
+        document.createElement = function(...args) {
+            made++;
+            return create.apply(this, args);
+        };
+        try {
+            u.cursor.idx = 0;
+            plugin.hooks.setCursor[0](u);
+        } finally {
+            document.createElement = create;
+        }
+        expect(made).toBe(0);
+        let now = box.querySelectorAll(".UPLOT_TOOLTIP_ROW");
+        expect(now.length).toBe(2);
+        expect(now[0] === lines[0] && now[1] === lines[1]).toBe(true);
+        expect(box.querySelector(".UPLOT_TOOLTIP_HEAD").textContent).toBe("t=1000");
+        expect(box.querySelectorAll(".UPLOT_TOOLTIP_VALUE").map((e) => e.textContent)).toEqual(["15,000", "12.5 %"]);
+
+        /*  A series shown from the legend has its line, one hidden loses it  */
+        u.series[2].show = true;
+        plugin.hooks.setCursor[0](u);
+        expect(box.querySelectorAll(".UPLOT_TOOLTIP_LABEL").map((e) => e.textContent)).toEqual(["records", "hidden", "cpu"]);
+        u.series[1].show = false;
+        u.series[2].show = false;
+        plugin.hooks.setCursor[0](u);
+        expect(box.querySelectorAll(".UPLOT_TOOLTIP_LABEL").map((e) => e.textContent)).toEqual(["cpu"]);
+        expect(box.querySelectorAll(".UPLOT_TOOLTIP_NEAREST").length).toBe(0);
+    });
+
     test("one plugin given to two charts draws one box in each", () => {
         let plugin = yui_uplot_tooltip();
         let a = fake_uplot();
