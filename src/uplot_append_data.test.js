@@ -16,7 +16,10 @@
  *        - uPlot is given new columns, not its own changed in place;
  *        - an append the chart cannot take is refused, loudly, and the
  *          chart is as it was: not loaded, a series added since, more
- *          points to drop than it holds, a kw of another shape.
+ *          points to drop than it holds, a kw of another shape;
+ *        - a series whose values are texts is ONE error, with how many,
+ *          and not one per value: a load of nine hundred rows sent nine
+ *          hundred, each one to the backend where the log goes there.
  *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
@@ -129,6 +132,31 @@ describe("EV_APPEND_DATA", () => {
         expect(gobj_send_event(g.chart, "EV_APPEND_DATA", {rows: [], drop: 2}, g.chart)).toBe(0);
         expect(g.uplot.data).toEqual([[12], [null], [5]]);
         expect(errors()).toEqual([]);
+    });
+
+    test("a series of texts is one error with its count, and a feed does not repeat it", () => {
+        const g = build();
+        const rows = [];
+        for(let i = 0; i < 900; i++) {
+            rows.push({tm: i, a: "running", b: (i % 2)? "on" : "off"});
+        }
+        gobj_send_event(g.chart, "EV_LOAD_DATA", rows, g.chart);
+        expect(g.uplot.data[1].every((v) => v === 0)).toBe(true);
+        expect(errors().length).toBe(1);
+        expect(errors()[0]).toMatch(/series 'a': 900 values are text.*'running'/);
+
+        gobj_send_event(g.chart, "EV_APPEND_DATA", {rows: [{tm: 900, a: "stopped", b: 1}], drop: 1}, g.chart);
+        gobj_send_event(g.chart, "EV_LOAD_DATA", rows, g.chart);
+        expect(errors().length).toBe(1);
+
+        /*  Another series is said; and "a" again, once it was numbers  */
+        gobj_send_event(g.chart, "EV_APPEND_DATA", {rows: [{tm: 901, a: 1, b: "open"}]}, g.chart);
+        expect(errors().length).toBe(2);
+        expect(errors()[1]).toMatch(/series 'b': 1 value is text.*'open'/);
+        gobj_send_event(g.chart, "EV_LOAD_DATA", ROWS, g.chart);
+        gobj_send_event(g.chart, "EV_LOAD_DATA", rows.slice(0, 2), g.chart);
+        expect(errors().length).toBe(3);
+        expect(errors()[2]).toMatch(/series 'a': 2 values are text/);
     });
 
     test("a chart that was not loaded refuses it", () => {

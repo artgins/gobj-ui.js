@@ -116,6 +116,7 @@ SDATA_END()
 let PRIVATE_DATA = {
     theme_observer: null,   /*  the DOM's data-theme, as an EV_THEME  */
     lang_shell: null,       /*  the shell whose EV_LANGUAGE_CHANGED we hear  */
+    text_series: null,      /*  the ids of the series said to hold texts (say_texts)  */
 };
 
 let __gclass__ = null;
@@ -135,6 +136,7 @@ let __gclass__ = null;
  ***************************************************************/
 function mt_create(gobj)
 {
+    gobj.priv.text_series = new Set();
     build_ui(gobj);
 
     /*  A canvas does not restyle itself: the ink is read when uPlot
@@ -410,20 +412,56 @@ function beziercurve_path(u, sidx, i0, i1)
 /******************************************************
  *  The value of a series in a row, as uPlot takes it: a
  *  number or null as they come, "on" and "off" as 1 and 0.
+ *  Any other text is 0, and is counted in `texts` ({id:
+ *  {count, first}}) for say_texts().
  ******************************************************/
-function series_value(gobj, value)
+function series_value(value, id, texts)
 {
     if(is_string(value)) {
-        if(value.toLowerCase() === "on") {
+        let word = value.toLowerCase();
+        if(word === "on") {
             value = 1;
-        } else if(value.toLowerCase() === "off") {
+        } else if(word === "off") {
             value = 0;
         } else {
-            log_error(`${gobj_short_name(gobj)} value not contemplated: '${value}'`);
+            let text = texts.get(id);
+            if(text) {
+                text.count++;
+            } else {
+                texts.set(id, {count: 1, first: value});
+            }
             value = 0;
         }
     }
     return value;
+}
+
+/******************************************************
+ *  A series with texts where numbers go is an ERROR, one
+ *  for all its values, said once: the rows of a feed bring
+ *  one each. It is said again after a load that brought
+ *  the series with no text.
+ ******************************************************/
+function say_texts(gobj, uplot, texts, is_load)
+{
+    let said = gobj.priv.text_series;
+
+    for(let idx=1; idx<uplot.series.length; idx++) {
+        let id = uplot.series[idx].id;
+        let text = texts.get(id);
+        if(!text) {
+            if(is_load) {
+                said.delete(id);
+            }
+            continue;
+        }
+        if(!said.has(id)) {
+            said.add(id);
+            log_error(`${gobj_short_name(gobj)}: series '${id}': ` +
+                `${text.count} ${text.count === 1? "value is" : "values are"} text and no number, ` +
+                `drawn as 0, the first '${text.first.slice(0, 40)}'`);
+        }
+    }
 }
 
 /******************************************************
@@ -441,6 +479,7 @@ function ac_load_data(gobj, event, kw, src)
     let tm = gobj_read_str_attr(gobj, "tm");
 
     let data = [];
+    let texts = new Map();
     let max_series = uplot.series.length;
 
     for (let idx=0; idx < max_series; idx++) {
@@ -451,9 +490,10 @@ function ac_load_data(gobj, event, kw, src)
 
         for(let idx=1 ; idx<uplot.series.length; idx++) {
             let serie = uplot.series[idx];
-            data[idx].push(series_value(gobj, kw[i][serie.id]));
+            data[idx].push(series_value(kw[i][serie.id], serie.id, texts));
         }
     }
+    say_texts(gobj, uplot, texts, true);
 
     /*  A zoom of the person stays (yui_uplot_zoom.js)  */
     yui_uplot_set_data(uplot, data);
@@ -537,6 +577,7 @@ function ac_append_data(gobj, event, kw, src)
     /*  New columns, not the chart's own changed in place: uPlot keeps
      *  the ones it was given.  */
     let next = [];
+    let texts = new Map();
     for(let idx=0; idx<max_series; idx++) {
         next[idx] = drop? data[idx].slice(drop) : data[idx].slice();
     }
@@ -544,9 +585,10 @@ function ac_append_data(gobj, event, kw, src)
         next[0].push(rows[i][tm]);
         for(let idx=1; idx<max_series; idx++) {
             let serie = uplot.series[idx];
-            next[idx].push(series_value(gobj, rows[i][serie.id]));
+            next[idx].push(series_value(rows[i][serie.id], serie.id, texts));
         }
     }
+    say_texts(gobj, uplot, texts, false);
     yui_uplot_set_data(uplot, next);
 
     return 0;
