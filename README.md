@@ -352,6 +352,7 @@ npm install
 npm run build      # vite -> dist/ (ES/CJS/UMD/IIFE, min + non-min)
 npm test           # vitest (v2/main only; v1 has no test target)
 npm run qa-history # the shell's browser history in REAL Chromium and Firefox
+npm run qa-page-checks # yui_page_checks.js in REAL Chromium and Firefox
 ```
 
 The modules of this package import their own `.css` files. If a test of an app
@@ -5861,6 +5862,40 @@ darker. To keep one, write a selector with one class more:
     background-color: var(--bulma-info-dark);
 }
 ```
+
+### What the eye sees: the checks of `yui_page_checks.js`
+
+A unit test does not see a text that nobody can read, because jsdom computes no
+color. The tests of an app that drive its page in a real browser can use these
+checks. `page` is a page of Playwright:
+
+```js
+import {yui_low_contrast, yui_low_border, yui_loud_buttons, yui_loud_tints,
+    yui_window_misfits} from "@yuneta/gobj-ui/src/yui_page_checks.js";
+
+expect(await yui_low_contrast(page, ".NODES_CARD")).toEqual([]);
+expect(await yui_low_border(page, ".NODES_COMMENT", "Left")).toEqual([]);
+expect(await yui_loud_buttons(page, ".NODES_TOOLBAR button")).toEqual([]);
+expect(await yui_loud_tints(page, ".NODES_CARD .tag.is-light", 3)).toEqual([]);
+expect(await yui_window_misfits(page, ".NODE_HISTORY_WINDOW")).toEqual([]);
+```
+
+| Check | A fault is |
+|---|---|
+| `yui_low_contrast` | A text under the contrast of WCAG 2: 4.5, or 3 for a large text. A disabled control is exempt. |
+| `yui_low_border` | A border under 3. The side is `"Top"` by default. |
+| `yui_loud_buttons` | A button that stands out from its background more than 1.5 (the third parameter), or an icon under 3. |
+| `yui_loud_tints` | A soft color that stands out from its background more than 2. The third parameter is how many there must be. |
+| `yui_window_misfits` | A `C_YUI_WINDOW` out of the screen, without its controls, or with content that does not fit. It measures the window as it is, and at 520 x 400 px. |
+
+- Each check returns one line for each fault, for example `dark: span.tag
+  "stopped": 2.1 < 4.5 (rgb(179,179,179) on rgb(255,255,255))`.
+- The checks of color measure the light and the dark theme. They put back the
+  theme of before.
+- A selector that finds nothing is a fault, because a check of nothing always
+  passes.
+- The checks do not read an image or a gradient behind a text, or the value of
+  an input.
 
 ### `index.html`: title, metadata and the Content-Security-Policy
 

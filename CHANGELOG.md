@@ -5,6 +5,14 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.35.5 (2026-12-23)
+
+- New: `src/yui_page_checks.js`, checks for the tests of an app that drive its
+  page in a real browser. They find the texts that do not read, the borders that
+  do not show, the buttons and the soft colors that shine, and what does not fit
+  in a window. The checks of color measure the light and the dark theme. See the
+  README ("What the eye sees").
+
 ## 7.35.4 (2026-12-23)
 
 - New: `yui_table_create()` (`src/yui_table.js`), a whole table of a view on the

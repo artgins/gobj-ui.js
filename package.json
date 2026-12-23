@@ -1,6 +1,6 @@
 {
   "name": "@yuneta/gobj-ui",
-  "version": "7.35.4",
+  "version": "7.35.5",
   "license": "MIT",
   "type": "module",
   "main": "dist/gobj-ui.cjs",
@@ -34,6 +34,7 @@
     "prebuild": "npm run check-markup",
     "pretest": "npm run check-markup",
     "qa-history": "node scripts/qa-history.mjs",
+    "qa-page-checks": "node scripts/qa-page-checks.mjs",
     "qa-cell-editor": "node scripts/qa-cell-editor.mjs",
     "deploy-round": "node scripts/deploy-round.mjs",
     "prepublishOnly": "npm run build"
