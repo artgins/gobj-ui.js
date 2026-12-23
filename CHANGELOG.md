@@ -5,11 +5,11 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased (the column flag `e2e`)
+## 7.36.0 (2026-12-23)
 
-It is not in 7.35.5: it goes in the first version after it.
+The column flag `e2e`, with SDK 7.36.0 and gobj-js 7.36.0.
 
-- The schema editor knows the column flag `e2e` (an SDK after 7.35.0): a value
+- The schema editor knows the column flag `e2e` (SDK 7.36.0 or later): a value
   that the client encrypts with the key of the end user and the server cannot
   read (`e2e.js` of gobj-js). It is in the group `access`, meaningful on a
   `string`, and it excludes the flags that the engine reads (`hook`, `fkey`,
