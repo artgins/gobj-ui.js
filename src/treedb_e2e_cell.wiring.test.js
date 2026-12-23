@@ -1,0 +1,118 @@
+/***********************************************************************
+ *          treedb_e2e_cell.wiring.test.js
+ *
+ *      A column flagged `e2e` holds what the client of its end user
+ *      encrypted (e2e.js of gobj-js), and C_YUI_TREEDB_TOPIC_WITH_FORM
+ *      has no key. Its table says that there is a value and never shows
+ *      the stored text; the column has no header filter, no sort and no
+ *      inline editor; and its form does not have the field, so nothing
+ *      typed there goes to the server in clear.
+ *
+ *          Copyright (c) 2026, ArtGins.
+ *          All Rights Reserved.
+ ***********************************************************************/
+import {describe, test, expect, beforeAll, vi} from "vitest";
+import {install_dom_double} from "../test/dom_double.js";
+
+install_dom_double();
+
+if(typeof globalThis.ResizeObserver === "undefined") {
+    globalThis.ResizeObserver = class {
+        observe() {
+        }
+        unobserve() {
+        }
+        disconnect() {
+        }
+    };
+}
+
+const tables = vi.hoisted(() => []);
+vi.mock("tabulator-tables", () => {
+    class FakeTabulator {
+        constructor($el, settings) {
+            this.element = $el;
+            this.options = settings;
+            tables.push(this);
+            return new Proxy(this, {
+                get(target, prop) {
+                    if(prop in target) {
+                        return target[prop];
+                    }
+                    return () => [];
+                }
+            });
+        }
+        on() {
+        }
+        off() {
+        }
+        destroy() {
+        }
+    }
+    return {TabulatorFull: FakeTabulator, Tabulator: FakeTabulator};
+});
+
+const {
+    SDATA_END, gclass_create, set_log_callback,
+    gobj_start_up, gobj_create_yuno, gobj_create_service, gobj_start,
+} = await import("@yuneta/gobj-js");
+const {register_c_yui_treedb_topic_with_form} = await import("./c_yui_treedb_topic_with_form.js");
+
+const logged = [];
+let yuno = null;
+
+beforeAll(async () => {
+    const i18next = (await import("i18next")).default;
+    await i18next.init({lng: "en", resources: {}});
+    gobj_start_up(null, null, null, null, null, null, null);
+    set_log_callback((level, msg) => {
+        logged.push({level: String(level), msg: String(msg)});
+    });
+    gclass_create("C_TEST_E2E_CELL_HOST", [], [["ST_IDLE", []]], {}, 0, [SDATA_END()], {}, 0, 0, 0, 0);
+    register_c_yui_treedb_topic_with_form();
+    yuno = gobj_create_yuno("e2e_cell_yuno", "C_TEST_E2E_CELL_HOST", {});
+    gobj_start(yuno);
+});
+
+describe("an e2e column of a treedb topic's table", () => {
+    const VALUE = "e2e:1:a1b2c3d4:AAAAAAAAAAAAAAAA:QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=";
+
+    test("the cell is a mask, with no filter, no sort and no editor", () => {
+        const view = gobj_create_service("e2e_cell_view", "C_YUI_TREEDB_TOPIC_WITH_FORM", {
+            treedb_name: "treedb_test",
+            topic_name: "notes",
+            with_header_filters: true,
+            with_inline_edit: true,
+            desc: {id: "notes", pkey: "id", cols: [
+                {id: "id", header: "Id", type: "string", flag: ["persistent", "required"]},
+                {id: "title", header: "Title", type: "string", flag: ["persistent", "writable"]},
+                {id: "secret", header: "Private notes", type: "string",
+                 flag: ["persistent", "writable", "e2e"]}
+            ]}
+        }, yuno);
+        gobj_start(view);
+        const columns = tables[tables.length - 1].options.columns;
+        const secret = columns.find((c) => c.field === "secret");
+        const title = columns.find((c) => c.field === "title");
+        const text = (col, value) => {
+            const out = col.formatter({getValue: () => value, getData: () => ({}), getField: () => col.field}, {}, () => {});
+            return (out && typeof out === "object") ? out.textContent : String(out);
+        };
+
+        expect(secret).toBeDefined();
+        const shown = text(secret, VALUE);
+        expect(shown.length).toBeGreaterThan(0);
+        expect(shown).not.toContain("e2e:");
+        expect(shown).not.toContain("QUJD");
+        expect(text(secret, "")).toBe("");
+        expect(text(secret, null)).toBe("");
+
+        expect(secret.headerSort).toBe(false);
+        expect(secret.headerFilter).toBeUndefined();
+        expect(secret.editor).toBeUndefined();
+        /*  The plain column beside it is as always  */
+        expect(title.headerFilter).toBeDefined();
+        expect(logged.filter((l) => l.level === "error")).toEqual([]);
+    });
+});

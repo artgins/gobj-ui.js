@@ -14,11 +14,15 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   `enum`, `template`, `rowid`, `time`, `now`, `inherit`), as the C side
   refuses them. **A new key for the locales of every app that mounts the
   schema editor**: *"encrypted by the client with the key of the end user; the
-  server cannot read it"* (`SCHEMA_FLAGS_I18N_KEYS`). The tables and the
-  forms of the treedb views do not encrypt nor decrypt: they show the stored
-  text of an `e2e` column, and the server refuses a plain value written
-  through them. An app reads and writes such a column in its own view, with
-  `e2e_encrypt()` and `e2e_decrypt()`.
+  server cannot read it"* (`SCHEMA_FLAGS_I18N_KEYS`).
+- `C_YUI_TREEDB_TOPIC_WITH_FORM` has no key of the end user, so it never
+  shows nor writes an `e2e` column. Its table draws a mask (`••••••`) when
+  the column holds a value and nothing when it does not, with no header
+  filter, no sort and no inline editor on it. Its form does not have the
+  field, so nothing typed there goes to the server in clear, and an update
+  leaves the value as it is. An app reads and writes such a column in its
+  own view, with `e2e_encrypt()` and `e2e_decrypt()` of gobj-js. Test:
+  `treedb_e2e_cell.wiring.test.js`.
 
 ## 7.34.8 (2026-12-20)
 

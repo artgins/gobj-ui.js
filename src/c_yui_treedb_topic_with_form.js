@@ -1632,10 +1632,20 @@ function create_tabulator(gobj)
         if(max_col_width > 0) {
             colDef.maxInitialWidth = max_col_width;
         }
-        if(with_header_filters) {
+        /*  An `e2e` column holds what the client of its end user
+         *  encrypted, and this view has no key: the cell says that there
+         *  is a value and never shows the stored text, and the column is
+         *  not filtered, sorted nor edited here (the server refuses a
+         *  plain value in it).  */
+        const is_e2e = col_is_e2e(col);
+        if(is_e2e) {
+            colDef.formatter = e2e_cell_formatter;
+            colDef.headerSort = false;
+        }
+        if(with_header_filters && !is_e2e) {
             apply_header_filter(colDef, field_desc);
         }
-        if(with_inline_edit) {
+        if(with_inline_edit && !is_e2e) {
             inline_editor_for(colDef, col, field_desc);
         }
         if(vertAlign) {
@@ -2241,6 +2251,30 @@ function icon_formatter(cell)
 }
 
 /************************************************************
+ *  Is it a column flagged `e2e`: a value that the client of its
+ *  end user encrypted (e2e.js of gobj-js), which nobody else
+ *  reads. Asked to the flag itself, so it does not depend on the
+ *  gobj-js that is installed.
+ ************************************************************/
+function col_is_e2e(col)
+{
+    return Array.isArray(col.flag) && col.flag.indexOf("e2e") >= 0;
+}
+
+/************************************************************
+ *  Cell of an `e2e` column: a mask when it holds a value, and
+ *  nothing when it does not. Never the stored text.
+ ************************************************************/
+function e2e_cell_formatter(cell)
+{
+    let value = cell.getValue();
+    if(!is_string(value) || empty_string(value)) {
+        return "";
+    }
+    return createElement2(["span", {class: "E2E_CELL yui-text-quiet"}, "\u2022\u2022\u2022\u2022\u2022\u2022"]);
+}
+
+/************************************************************
  *  Cell of the drawing of a user icon (`svg` of __icons__): the
  *  icon itself, as the app will draw it. A drawing that cannot
  *  be drawn says why, in plain grey -- the same honest half as
@@ -2485,6 +2519,12 @@ function build_form_template(gobj)
         }
         if(field_desc.type === "hook") {
             continue;   // hooks don't appear in forms
+        }
+        if(col_is_e2e(col)) {
+            /*  Its value is of the end user: this form has no key to
+             *  show it, and a value typed here would go in clear (the
+             *  server refuses it). An update leaves it as it is.  */
+            continue;
         }
         template.push(col);
     }
