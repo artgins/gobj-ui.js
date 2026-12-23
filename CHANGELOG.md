@@ -5,6 +5,21 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## Unreleased
+
+- The schema editor knows the column flag `e2e` (SDK after 7.34.57): a value
+  that the client encrypts with the key of the end user and the server cannot
+  read (`e2e.js` of gobj-js). It is in the group `access`, meaningful on a
+  `string`, and it excludes the flags that the engine reads (`hook`, `fkey`,
+  `enum`, `template`, `rowid`, `time`, `now`, `inherit`), as the C side
+  refuses them. **A new key for the locales of every app that mounts the
+  schema editor**: *"encrypted by the client with the key of the end user; the
+  server cannot read it"* (`SCHEMA_FLAGS_I18N_KEYS`). The tables and the
+  forms of the treedb views do not encrypt nor decrypt: they show the stored
+  text of an `e2e` column, and the server refuses a plain value written
+  through them. An app reads and writes such a column in its own view, with
+  `e2e_encrypt()` and `e2e_decrypt()`.
+
 ## 7.34.8 (2026-12-20)
 
 - New: `C_YUI_CHART`, one gclass for the charts of a dashboard, the ones that
