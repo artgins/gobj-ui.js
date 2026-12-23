@@ -131,7 +131,7 @@ function yui_help_spec(cls, id, texts, title_key)
 
     return ["span", {class: `${cls} yui-help`}, [
         ["button", {
-            class: `${cls}_BUTTON yui-help-button button is-small is-ghost`,
+            class: `${cls}_BUTTON yui-help-button button is-ghost`,
             type: "button",
             popovertarget: id,
             title: t(title),

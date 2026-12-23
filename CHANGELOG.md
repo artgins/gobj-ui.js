@@ -5,6 +5,11 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.35.1 (2026-12-23)
+
+- The help of a view (`yui_help_spec()`): the button has the normal size of a
+  button, and the text has the size of the page. In 7.35.0 they were smaller.
+
 ## 7.35.0 (2026-12-23)
 
 - New: `yui_help_spec()` (`src/yui_help.js`), the help of a view: an (i) button

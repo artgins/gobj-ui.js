@@ -53,6 +53,7 @@ describe("the spec", () => {
         expect($pop.getAttribute("popover")).toBe("auto");
         expect($button.getAttribute("data-i18n-title")).toBe("how this view works");
         expect($button.getAttribute("data-i18n-aria-label")).toBe("how this view works");
+        expect($el.querySelector(".is-small, .is-size-7")).toBe(null);  // a gadget is of normal size
         expect($pop.querySelectorAll("p").length).toBe(1);
         expect($pop.querySelector("p").getAttribute("data-i18n")).toBe("the plan text");
     });
