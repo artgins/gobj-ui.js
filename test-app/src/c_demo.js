@@ -44,8 +44,6 @@ import {
 
 import {yui_shell_show_modal} from "@yuneta/gobj-ui/index.js";
 
-import {LEAD_INFO_CLASS, lead_keys_of} from "./demo_lead.js";
-
 import {yui_shell_show_route_map} from "@yuneta/gobj-ui/src/shell_route_map.js";
 
 import {setup_dev, dev_window_was_open} from "@yuneta/gobj-ui/src/yui_dev.js";
@@ -79,7 +77,6 @@ SDATA_END()
 
 let PRIVATE_DATA = {
     shell: null,
-    lead_handler: null,
     /*  Demo of the badges: the values and tones the "alerts" button walks
      *  the toolbar badge and the Modals menu entry through.  The last one
      *  is what app_config seeds, so the first click already MOVES them. */
@@ -153,7 +150,6 @@ function mt_start(gobj)
  ***************************************************************/
 function mt_stop(gobj)
 {
-    detach_lead_handler(gobj);
     gobj_stop_children(gobj);
 }
 
@@ -194,25 +190,6 @@ function create_shell(gobj)
 
     /*  Opt in to the toolbar-published events we act on (not
      *  subscriber=ALL, so we never receive events we don't declare). */
-    /*  The chapters' ⓘ buttons (mobile): ONE delegated listener for all
-     *  of them, so ten wrappers do not each grow an event, an action and
-     *  a state for the same affordance.  The listener only translates
-     *  the DOM click into an event — the work is in the action. */
-    let $shell = gobj_read_attr(shell, "$container");
-    if($shell) {
-        priv.lead_handler = function(ev) {
-            let $btn = ev.target && ev.target.closest &&
-                ev.target.closest("." + LEAD_INFO_CLASS);
-            if(!$btn) {
-                return;
-            }
-            ev.preventDefault();
-            gobj_send_event(gobj, "EV_SHOW_LEAD",
-                {keys: lead_keys_of($btn)}, gobj);
-        };
-        $shell.addEventListener("click", priv.lead_handler);
-    }
-
     gobj_subscribe_event(shell, "EV_TOGGLE_THEME",    {}, gobj);
     gobj_subscribe_event(shell, "EV_TOGGLE_LANGUAGE", {}, gobj);
     gobj_subscribe_event(shell, "EV_CYCLE_BADGE",     {}, gobj);
@@ -230,22 +207,6 @@ function create_shell(gobj)
     /*  Register the translator so the shell translates its static tree
      *  and any DOM it builds lazily (dropdown panel, synthesized navs). */
     yui_shell_set_translator(shell, t);
-}
-
-/***************************************************************
- *  Detach what create_shell() attached: the listener outlives the
- *  gobj otherwise, and its handler closes over it.
- ***************************************************************/
-function detach_lead_handler(gobj)
-{
-    let priv = gobj.priv;
-    if(priv.lead_handler && priv.shell) {
-        let $shell = gobj_read_attr(priv.shell, "$container");
-        if($shell) {
-            $shell.removeEventListener("click", priv.lead_handler);
-        }
-        priv.lead_handler = null;
-    }
 }
 
 /***************************************************************
@@ -319,7 +280,6 @@ function ac_relogin(gobj, event, kw, src)
             gobj_send_event(view, "EV_CLOSE_PANEL", {}, gobj);
         }
     }
-    detach_lead_handler(gobj);
     gobj_stop_tree(priv.shell);
     gobj_destroy(priv.shell);
     priv.shell = null;
@@ -354,41 +314,6 @@ function ac_login_again(gobj, event, kw, src)
         return -1;
     }
     gobj_send_event(view, "EV_OPEN_PANEL", {}, gobj);
-    return 0;
-}
-
-/***************************************************************
- *  A chapter's ⓘ (mobile): show its lead in the standard adaptive
- *  dialog — a centered card on desktop, a full-screen sheet on a
- *  phone, which is where this button exists at all.
- *
- *  The kw carries KEYS, not text: translating at open time is what
- *  keeps the dialog honest after a language change.
- ***************************************************************/
-function ac_show_lead(gobj, event, kw, src)
-{
-    let keys = (kw && kw.keys) || [];
-
-    if(!keys.length) {
-        log_error("C_DEMO: EV_SHOW_LEAD without keys");
-        return -1;
-    }
-    let priv = gobj.priv;
-    if(!priv.shell) {
-        log_error("C_DEMO: EV_SHOW_LEAD — no shell to host the dialog");
-        return -1;
-    }
-
-    let $body = createElement2(
-        ["div", {class: "content DEMO_LEAD_DIALOG"},
-            keys.map((k) => ["p", {i18n: k}, t(k)])]
-    );
-    yui_shell_show_modal(priv.shell, $body, {
-        dialog: true,
-        logical_class: "DEMO_LEAD_SHEET",
-        title:  "about this chapter",
-        t:      t
-    });
     return 0;
 }
 
@@ -639,7 +564,6 @@ function create_gclass(gclass_name)
      *---------------------------------------------*/
     const states = [
         ["ST_IDLE", [
-            ["EV_SHOW_LEAD",        ac_show_lead,        null],
             ["EV_TOGGLE_THEME",     ac_toggle_theme,     null],
             ["EV_TOGGLE_LANGUAGE",  ac_toggle_language,  null],
             ["EV_CYCLE_BADGE",      ac_cycle_badge,      null],
@@ -658,7 +582,6 @@ function create_gclass(gclass_name)
      *          Events
      *---------------------------------------------*/
     const event_types = [
-        ["EV_SHOW_LEAD",        0],
         ["EV_TOGGLE_THEME",     0],
         ["EV_TOGGLE_LANGUAGE",  0],
         ["EV_CYCLE_BADGE",      0],

@@ -5,6 +5,24 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.35.0 (2026-12-23)
+
+- New: `yui_help_spec()` (`src/yui_help.js`), the help of a view: an (i) button
+  next to the title, and the text in a popover of the browser. The popover
+  stays inside the screen. It takes one text, several paragraphs, or the lines
+  of a legend. An app that uses it adds the key `"how this view works"` to its
+  locales. The class `yui-title-line` keeps a title and its (i) in one line.
+  See the README ("The help of a view").
+- **The soft colors (`is-<color> is-light`) are dark in the dark theme**, in
+  every tag, button and notification of every app. Up to 7.34.9 they had the
+  pale background of Bulma, with a contrast of up to 16:1 with the card. Now
+  the background is 20% of the color over the page, and the contrast of the
+  text is 6.1:1 or more. The light theme and the solid colors do not change. An
+  app can remove its own rules for this. See the README ("Soft colors").
+- An Escape that closes a popover of the browser does not also close the
+  window or the dialog that contains it.
+- The first two numbers of the version are the ones of the SDK, 7.35.
+
 ## 7.34.9 (2026-12-22)
 
 - **`C_YUI_CHART`: a calendar takes 3,700 days at most, and a heatmap

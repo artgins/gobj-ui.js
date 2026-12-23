@@ -185,6 +185,7 @@ const es_translation = {
     "Floating C_YUI_WINDOWs + the C_YUI_WINDOW_MANAGER dock": "C_YUI_WINDOW flotantes y el dock de C_YUI_WINDOW_MANAGER",
     "A MapLibre map with markers (needs network)": "Un mapa MapLibre con marcas (necesita red)",
     "scroll left": "Desplazar a la izquierda",
+    "how this view works": "Cómo funciona esta vista",
     "scroll right": "Desplazar a la derecha",
     /*  The Developer window (yui_dev.js).  */
     "traces": "Trazas",
@@ -644,7 +645,6 @@ const es_translation = {
     "Level 4 on one declared route. Everything below /crumbs is subpath: the shell's route table never grew.": "Nivel 4 sobre una única ruta declarada. Todo lo que hay bajo /crumbs es subpath: la tabla de rutas del shell no ha crecido.",
     "The cards below are child NODES, each a gobj. Walk in: Energy → North building → Meter 1 is four levels deep. This chapter shows the way in as STACKED TABS — one strip per ancestor. The buttons reshape the live tree; the last one cycles the whole tree through the three navigation modes: stacked strips, a single back to the parent, and a breadcrumb.": "Las tarjetas de abajo son NODOS hijos, cada uno un gobj. Entra: Energía → Edificio norte → Medidor 1 son cuatro niveles. Este capítulo muestra el camino como PESTAÑAS APILADAS, una tira por ancestro. Los botones remodelan el árbol vivo; el último recorre el árbol entero por los tres modos de navegación: tiras apiladas, un solo back al padre, y miga de pan.",
     "The same tree as the Cards chapter, at the same depths. The way in is a BREADCRUMB: one line from the root to where you are, each crumb a link. Stacked tabs also let you jump to a sibling without going back; a breadcrumb costs one row instead of one per level.": "El mismo árbol que el capítulo Tarjetas, a las mismas profundidades. El camino es una MIGA DE PAN: una línea desde la raíz hasta donde estás, cada miga un enlace. Las pestañas apiladas además te dejan saltar a un hermano sin retroceder; la miga cuesta una fila en vez de una por nivel.",
-    "about this chapter": "sobre este capítulo",
     "what is this chapter about": "de qué va este capítulo",
     "shown above": "mostrado arriba",
     "show references": "mostrar referencias",
@@ -873,6 +873,7 @@ const en_translation = {
     "append time": "append time",
     "graph": "Graph",
     "scroll left": "Scroll left",
+    "how this view works": "How this view works",
     "scroll right": "Scroll right",
     /*  The Developer window (yui_dev.js).  */
     "traces": "Traces",

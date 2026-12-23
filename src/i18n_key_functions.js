@@ -322,4 +322,8 @@ export const I18N_KEY_FUNCTIONS = Object.freeze([
      *  language named in its own words)  */
     {module: "yui_preferences.js", name: "yui_pref_field", exported: true, keys: ["0"]},
     {module: "yui_preferences.js", name: "yui_pref_segment", exported: true, keys: ["2[].key"]},
+    /*  yui_help.js -- the paragraphs of the help of a view, the samples of
+     *  its legend, and the name of its button  */
+    {module: "yui_help.js", name: "yui_help_spec", exported: true,
+        keys: ["2", "2[]", "2[].key", "2[].tag_key", "3"]},
 ]);

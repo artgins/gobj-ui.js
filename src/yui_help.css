@@ -1,0 +1,71 @@
+/***********************************************************************
+ *      yui_help.css — the (i) of a view and its popover (yui_help.js)
+ ***********************************************************************/
+.yui-help-button.button {
+    color: var(--bulma-link-on-scheme, var(--bulma-link));
+}
+/*  The browser hides a closed popover with a rule of its own, which any
+ *  `display` of an app beats  */
+.yui-help-popover:not(:popover-open) {
+    display: none;
+}
+/*  The browser centres a popover: this one is fixed where the module puts
+ *  it. It is a child of the title or the toolbar it explains, so it says
+ *  the font it does not inherit.  */
+.yui-help-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    width: max-content;     /* the same wherever it is placed: it is measured first */
+    max-width: min(36rem, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--bulma-border);
+    border-radius: var(--bulma-radius-large, 0.75rem);
+    box-shadow: 0 6px 24px hsla(var(--bulma-scheme-h), 20%, 10%, 0.35);
+    background-color: var(--bulma-scheme-main);
+    color: var(--bulma-text);
+    font-size: 0.9rem;
+    font-weight: var(--bulma-weight-normal, 400);
+    line-height: 1.5;
+    text-align: start;
+    text-transform: none;
+    white-space: normal;
+}
+.yui-help-popover p + p {
+    margin-top: 0.5rem;
+}
+.yui-help-legend .tag {
+    margin-inline-end: 0.5rem;
+}
+
+/*  A title and its (i) in one line: the title wraps its own text, and the
+ *  (i) stays beside it  */
+.yui-title-line {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.25rem;
+}
+.yui-title-line > .title {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-bottom: 0;
+}
+.yui-title-line > .yui-help {
+    flex: none;
+}
+
+/*  On a phone: a target for a finger, and a text of the size of the page  */
+@media screen and (max-width: 768px) {
+    .yui-help-button.button {
+        min-width: 2.5rem;
+        min-height: 2.5rem;
+    }
+    .yui-help-popover {
+        font-size: 1rem;
+        padding: 1rem;
+    }
+}

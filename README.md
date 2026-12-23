@@ -5267,7 +5267,8 @@ How the principles become rules:
   (principles 1 and 2). See
   [A table](#a-table-a-filter-on-every-column-the-paginator-always-the-toolbar-in-one-row).
 - The explanation of a view is in a popover that an (i) button next to the
-  title opens. It is not on the page at all times (principles 4 and 5).
+  title opens. It is not on the page at all times (principles 4 and 5). See
+  [The help of a view](#the-help-of-a-view-yui_help_spec).
 - A figure that counts something is a control. A click on it shows what it
   counts, for example the list of the devices behind "5 / 8" (principle 5).
 
@@ -5623,6 +5624,83 @@ Why each point:
   between two tabs is a control that the reader must look for again. Also,
   a click can hit the control that is now in its old place. A row of
   controls is the worst place for a move, because the reader acts on it.
+
+### The help of a view: `yui_help_spec`
+
+The explanation of a view is in a popover, not on the page at all times. An
+(i) button next to the title opens it.
+
+```js
+import {yui_help_spec} from "@yuneta/gobj-ui/src/yui_help.js";
+
+["div", {class: "yui-title-line"}, [
+    ["h2", {class: "title", i18n: "consumption"}, t("consumption")],
+    yui_help_spec("CONSUMPTION_HELP", "consumption-help", "consumption lead")
+]]
+```
+
+The parameters are:
+
+- `cls`: the logical name. The button gets `CONSUMPTION_HELP_BUTTON` and the
+  popover gets `CONSUMPTION_HELP_TEXT`.
+- `id`: the id of the popover. It must be unique in the page.
+- `texts`: the i18n key of the text, or a list with one item for each
+  paragraph.
+- `title_key`: the i18n key of the name of the button. The default is
+  `"how this view works"`. Add that key to the locales of the app.
+
+An item of the list is a key or an object. With `tag`, the item is a line of a
+legend: a sample tag, then its text.
+
+```js
+yui_help_spec("NODES_HELP", "nodes-help", [
+    "nodes lead",
+    {key: "nodes limits", cls: "NODES_LIMITS"},
+    {key: "the node answers", tag: yui_tint("success"), tag_key: "connected"}
+], "what the colors say")
+```
+
+`validate-locales` reads the keys that the call contains. Keys from a variable
+need the usual marker (`/* i18n: X_I18N_KEYS */`).
+
+The popover is the one of the browser (the Popover API). The browser closes it
+with Escape or with a press outside it. The module puts it below the button,
+or above the button when there is no space below. It always stays inside the
+screen, and a long text scrolls. The listeners are in the spec, so the app has
+nothing to connect after `createElement2()`.
+
+An Escape that closes a popover does not also close the window or the dialog
+that contains it (`escape_is_taken()`).
+
+The class `yui-title-line` keeps a title and its (i) in one line. A long title
+wraps its own text.
+
+Do not put the text of a question about a dangerous action in the (i). The
+text is part of the warning, so it stays in the question.
+
+### Soft colors: `is-light` in the dark theme
+
+Bulma draws `is-<color> is-light` with a pale background in the two themes. On
+a dark page, that background had a contrast of up to 16:1 with the card, more
+than the text next to it. Since 7.35.0, `c_yui_shell.css` draws it in the dark
+theme as 20% of the color over the page, with the text in the color.
+
+- The rule applies to `.tag`, `.button` and `.notification` with the colors
+  `primary`, `link`, `info`, `success`, `warning` and `danger`.
+- The light theme keeps the colors of Bulma.
+- A solid color (`is-link` without `is-light`) does not change. It is the
+  color of a filter that is on.
+- The background is opaque, because a toast is drawn over other text.
+- The contrast of the text is 6.1:1 or more, in Chromium and in Firefox.
+
+An app has nothing to do. Remove the rules of the app that made these colors
+darker. To keep one, write a selector with one class more:
+
+```css
+.NODE_CARD .tag.is-info.is-light {
+    background-color: var(--bulma-info-dark);
+}
+```
 
 ### `index.html`: title, metadata and the Content-Security-Policy
 

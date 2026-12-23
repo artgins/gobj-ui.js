@@ -1032,3 +1032,76 @@ textarea::placeholder {
     font-size: 1.05rem;
     color: var(--bulma-text, inherit);
 }
+
+/*============================================================
+ *      The soft colours in the dark theme
+ *
+ *      Bulma's `is-<colour> is-light` is a pale fill in BOTH themes:
+ *      on a dark page a chip or a toast shone more than the text
+ *      beside it (up to 16:1 against the card). In dark it is a veil
+ *      of the colour over the page, with the text in the colour.
+ *
+ *      The veil is OPAQUE (mixed with the page, not transparent):
+ *      a toast floats over other text, and the contrast of the label
+ *      is then the same on a card and on the grey of the page. The
+ *      light theme keeps Bulma's own.
+ *
+ *      `:where()` keeps the weight of the rule at the two colour
+ *      classes, so a rule of an app with one class more wins.
+ *============================================================*/
+:where(.tag, .button, .notification).is-primary.is-light {
+    --yui-tint: var(--bulma-primary);
+    --yui-tint-ink: var(--bulma-primary-on-scheme);
+}
+:where(.tag, .button, .notification).is-link.is-light {
+    --yui-tint: var(--bulma-link);
+    --yui-tint-ink: var(--bulma-link-on-scheme);
+}
+:where(.tag, .button, .notification).is-info.is-light {
+    --yui-tint: var(--bulma-info);
+    --yui-tint-ink: var(--bulma-info-on-scheme);
+}
+:where(.tag, .button, .notification).is-success.is-light {
+    --yui-tint: var(--bulma-success);
+    --yui-tint-ink: var(--bulma-success-on-scheme);
+}
+:where(.tag, .button, .notification).is-warning.is-light {
+    --yui-tint: var(--bulma-warning);
+    --yui-tint-ink: var(--bulma-warning-on-scheme);
+}
+:where(.tag, .button, .notification).is-danger.is-light {
+    --yui-tint: var(--bulma-danger);
+    --yui-tint-ink: var(--bulma-danger-on-scheme);
+}
+:where(:root[data-theme="dark"]) :where(.tag, .button, .notification):is(.is-primary, .is-link, .is-info, .is-success, .is-warning, .is-danger).is-light {
+    background-color: color-mix(in srgb, var(--yui-tint) var(--yui-tint-veil, 20%), var(--bulma-scheme-main));
+    color: color-mix(in srgb, var(--yui-tint-ink) 70%, var(--bulma-text-strong));
+}
+:where(:root[data-theme="dark"]) :is(a.tag, button.tag, .tag.is-hoverable, .button):is(.is-primary, .is-link, .is-info, .is-success, .is-warning, .is-danger).is-light:hover {
+    --yui-tint-veil: 28%;
+}
+:where(:root[data-theme="dark"]) :is(a.tag, button.tag, .tag.is-hoverable, .button):is(.is-primary, .is-link, .is-info, .is-success, .is-warning, .is-danger).is-light:active {
+    --yui-tint-veil: 36%;
+}
+/*  Bulma paints a disabled one with the pale colour, by a heavier rule  */
+:where(:root[data-theme="dark"]) .button:is(.is-primary, .is-link, .is-info, .is-success, .is-warning, .is-danger).is-light:is([disabled], fieldset[disabled] *) {
+    background-color: color-mix(in srgb, var(--yui-tint) 20%, var(--bulma-scheme-main));
+    border-color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+    :where(:root:not([data-theme="light"])) :where(.tag, .button, .notification):is(.is-primary, .is-link, .is-info, .is-success, .is-warning, .is-danger).is-light {
+        background-color: color-mix(in srgb, var(--yui-tint) var(--yui-tint-veil, 20%), var(--bulma-scheme-main));
+        color: color-mix(in srgb, var(--yui-tint-ink) 70%, var(--bulma-text-strong));
+    }
+    :where(:root:not([data-theme="light"])) :is(a.tag, button.tag, .tag.is-hoverable, .button):is(.is-primary, .is-link, .is-info, .is-success, .is-warning, .is-danger).is-light:hover {
+        --yui-tint-veil: 28%;
+    }
+    :where(:root:not([data-theme="light"])) :is(a.tag, button.tag, .tag.is-hoverable, .button):is(.is-primary, .is-link, .is-info, .is-success, .is-warning, .is-danger).is-light:active {
+        --yui-tint-veil: 36%;
+    }
+    /*  Bulma paints a disabled one with the pale colour, by a heavier rule  */
+    :where(:root:not([data-theme="light"])) .button:is(.is-primary, .is-link, .is-info, .is-success, .is-warning, .is-danger).is-light:is([disabled], fieldset[disabled] *) {
+        background-color: color-mix(in srgb, var(--yui-tint) 20%, var(--bulma-scheme-main));
+        border-color: transparent;
+    }
+}
