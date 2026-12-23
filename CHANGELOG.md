@@ -13,16 +13,21 @@ It is not in 7.35.5: it goes in the first version after it.
   that the client encrypts with the key of the end user and the server cannot
   read (`e2e.js` of gobj-js). It is in the group `access`, meaningful on a
   `string`, and it excludes the flags that the engine reads (`hook`, `fkey`,
-  `enum`, `template`, `rowid`, `time`, `now`, `inherit`), as the C side
-  refuses them. **A new key for the locales of every app that mounts the
-  schema editor**: *"encrypted by the client with the key of the end user; the
-  server cannot read it"* (`SCHEMA_FLAGS_I18N_KEYS`).
+  `enum`, `template`, `file`, `rowid`, `time`, `now`, `inherit`), as the C
+  side refuses them. The validation also says, before the publish, what the C
+  side refuses of such a column: another type, a `default`, one of those
+  flags, or a column that is the `id` or a `pkey2s`. **Two new keys for the
+  locales of every app that mounts the schema editor**: *"encrypted by the
+  client with the key of the end user; the server cannot read it"*
+  (`SCHEMA_FLAGS_I18N_KEYS`) and *"an e2e column is a plain string with no
+  default, and no key"*.
 - `C_YUI_TREEDB_TOPIC_WITH_FORM` has no key of the end user, so it never
   shows nor writes an `e2e` column. Its table draws a mask (`••••••`) when
   the column holds a value and nothing when it does not, with no header
   filter, no sort and no inline editor on it. Its form does not have the
   field, so nothing typed there goes to the server in clear, and an update
-  leaves the value as it is. An app reads and writes such a column in its
+  leaves the value as it is. A copied row takes the value along only when
+  the copy keeps its id: the value is bound to it. An app reads and writes such a column in its
   own view, with `e2e_encrypt()` and `e2e_decrypt()` of gobj-js. So the
   generic form does not create a node whose `e2e` column is `required`: its
   create goes without the value and the server refuses it. The README says

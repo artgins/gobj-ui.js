@@ -31,6 +31,7 @@ import {
     col_flags,
     col_hook,
     col_enum,
+    is_empty_value,
     topic_pkey2s,
     topic_name_breaks_the_rule,
     col_name_breaks_the_rule,
@@ -53,6 +54,37 @@ const HOOK_TYPES = ["dict", "object", "list", "array"];
  *  collection.  */
 const FKEY_TYPES = ["string", "dict", "object", "list", "array"];
 
+
+/*  What the engine reads or writes itself, so never an `e2e` value
+ *  (col_e2e_fault() in tr_treedb.c).  */
+const NOT_WITH_E2E = [
+    "hook", "fkey", "enum", "file", "time", "now", "rowid", "template", "inherit"
+];
+
+
+/***************************************************************
+ *  What the treedb refuses of a column flagged `e2e`, as the word
+ *  of the schema that breaks it ("" when nothing does): its type,
+ *  a flag the engine reads, `default` (a value in clear), or the
+ *  key it is part of (`id`, `pkey2s`).
+ ***************************************************************/
+function e2e_fault(topic, col, flags)
+{
+    let record = col.record || {};
+    if(record.type !== "string") {
+        return record.type || "type";
+    }
+    if(col.name === "id") {
+        return "id";
+    }
+    if(topic_pkey2s(topic.record).indexOf(col.name) >= 0) {
+        return "pkey2s";
+    }
+    if(!is_empty_value(record.default)) {
+        return "default";
+    }
+    return NOT_WITH_E2E.find(name => flags.indexOf(name) >= 0) || "";
+}
 
 /***************************************************************
  *  validate_schema(treedb, options) -> [finding, ...]
@@ -142,6 +174,14 @@ function validate_schema(treedb, options)
 
             if(flags.indexOf("enum") >= 0 && col_enum(col.record).length === 0) {
                 add("error", "enum column has no enum", topic.name, col.name, "");
+            }
+
+            if(flags.indexOf("e2e") >= 0) {
+                let why = e2e_fault(topic, col, flags);
+                if(why) {
+                    add("error", "an e2e column is a plain string with no default, and no key",
+                        topic.name, col.name, why);
+                }
             }
 
             if(is_hook) {

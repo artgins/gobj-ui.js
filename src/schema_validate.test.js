@@ -211,6 +211,29 @@ describe("the column itself", () => {
         })))).not.toContain("enum column has no enum");
     });
 
+    test("an e2e column that the treedb refuses, and why", () => {
+        const CODE = "an e2e column is a plain string with no default, and no key";
+        const why = (record, users_pkey2s) => {
+            const f = validate_schema(schema({
+                users_pkey2s: users_pkey2s,
+                extra_col: Object.assign({id: "db.users.x", value: "x", order: 9, type: "string",
+                    flag: ["persistent", "writable", "e2e"], topics: ["topics^db.users^cols"]}, record)
+            }));
+            return f.filter(x => x.code === CODE).map(x => `${x.severity} ${x.topic}.${x.col}: ${x.detail}`);
+        };
+        expect(why({})).toEqual([]);
+        /*  The store answers a default that was never set with {}  */
+        expect(why({default: {}})).toEqual([]);
+        expect(why({default: ""})).toEqual([]);
+        expect(why({default: "in clear"})).toEqual(["error users.x: default"]);
+        expect(why({type: "integer"})).toEqual(["error users.x: integer"]);
+        expect(why({flag: ["e2e", "time"]})).toEqual(["error users.x: time"]);
+        expect(why({flag: ["e2e", "file"]})).toEqual(["error users.x: file"]);
+        expect(why({}, ["x"])).toEqual(["error users.x: pkey2s"]);
+        expect(why({}, "x")).toEqual(["error users.x: pkey2s"]);
+        expect(why({id: "db.users.id", value: "id"})).toEqual(["error users.id: id"]);
+    });
+
     test("a hook stored as JSON TEXT is still a hook mapping", () => {
         expect(validate_schema(schema({hook: '{"users":"departments"}'}))).toEqual([]);
     });

@@ -3645,6 +3645,17 @@ function transform__form_record_2_treedb_record(gobj, kw, operation)
             gobj, col, value, operation
         );
     }
+
+    if(operation === "create" && empty_string(row[pkey])) {
+        /*  The store hands out another id, and an `e2e` value is bound to
+         *  the id it was encrypted for: in the new node it would decrypt
+         *  for nobody. The copy goes without it.  */
+        for(let col of desc.cols) {
+            if(col_is_e2e(col)) {
+                delete row[col.id];
+            }
+        }
+    }
     return row;
 }
 

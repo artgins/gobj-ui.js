@@ -8,6 +8,9 @@
  *      inline editor; and its form does not have the field, so nothing
  *      typed there goes to the server in clear.
  *
+ *      A value is bound to the id of its node, so a copied row takes it
+ *      along only when the copy keeps the id.
+ *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
@@ -28,6 +31,7 @@ if(typeof globalThis.ResizeObserver === "undefined") {
 }
 
 const tables = vi.hoisted(() => []);
+const selected = vi.hoisted(() => ({rows: []}));
 vi.mock("tabulator-tables", () => {
     class FakeTabulator {
         constructor($el, settings) {
@@ -47,6 +51,9 @@ vi.mock("tabulator-tables", () => {
         }
         off() {
         }
+        getSelectedData() {
+            return selected.rows;
+        }
         destroy() {
         }
     }
@@ -55,7 +62,7 @@ vi.mock("tabulator-tables", () => {
 
 const {
     SDATA_END, gclass_create, set_log_callback,
-    gobj_start_up, gobj_create_yuno, gobj_create_service, gobj_start,
+    gobj_start_up, gobj_create_yuno, gobj_create_service, gobj_start, gobj_send_event,
 } = await import("@yuneta/gobj-js");
 const {register_c_yui_treedb_topic_with_form} = await import("./c_yui_treedb_topic_with_form.js");
 
@@ -113,6 +120,48 @@ describe("an e2e column of a treedb topic's table", () => {
         expect(secret.editor).toBeUndefined();
         /*  The plain column beside it is as always  */
         expect(title.headerFilter).toBeDefined();
+        expect(logged.filter((l) => l.level === "error")).toEqual([]);
+    });
+});
+
+describe("a copied row", () => {
+    const VALUE = "e2e:1:a1b2c3d4:AAAAAAAAAAAAAAAA:QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=";
+
+    /*  What EV_COPY_ROWS puts on the clipboard for a topic with this id  */
+    function copied_row(name, id_flag)
+    {
+        const view = gobj_create_service(name, "C_YUI_TREEDB_TOPIC_WITH_FORM", {
+            treedb_name: "treedb_test",
+            topic_name: "notes",
+            desc: {id: "notes", pkey: "id", cols: [
+                {id: "id", header: "Id", type: "string", flag: ["persistent", "required"].concat(id_flag)},
+                {id: "title", header: "Title", type: "string", flag: ["persistent", "writable"]},
+                {id: "secret", header: "Private notes", type: "string",
+                 flag: ["persistent", "writable", "e2e"]}
+            ]}
+        }, yuno);
+        gobj_start(view);
+
+        let text = "";
+        vi.stubGlobal("navigator", {clipboard: {
+            writeText: (t) => {
+                text = t;
+                return Promise.resolve();
+            }
+        }});
+        selected.rows = [{id: "1", title: "one", secret: VALUE}];
+        gobj_send_event(view, "EV_COPY_ROWS", {}, view);
+        vi.unstubAllGlobals();
+        selected.rows = [];
+        return JSON.parse(text).rows[0];
+    }
+
+    test("that gets another id goes without the e2e value: it would decrypt for nobody", () => {
+        expect(copied_row("e2e_copy_rowid", ["rowid"])).toEqual({id: "", title: "one"});
+    });
+
+    test("that keeps its id keeps the value: it is of that place", () => {
+        expect(copied_row("e2e_copy_same_id", [])).toEqual({id: "1", title: "one", secret: VALUE});
         expect(logged.filter((l) => l.level === "error")).toEqual([]);
     });
 });

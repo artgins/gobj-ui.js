@@ -126,6 +126,7 @@ describe("toggle_flag", () => {
         expect(toggle_flag(["persistent", "e2e"], "fkey", true))
             .toEqual(["persistent", "fkey"]);
         expect(toggle_flag(["e2e"], "time", true)).toEqual(["time"]);
+        expect(toggle_flag(["file", "persistent"], "e2e", true)).toEqual(["persistent", "e2e"]);
         /*  ...and it keeps what the engine does not read  */
         expect(toggle_flag(["persistent", "required", "writable"], "e2e", true))
             .toEqual(["persistent", "required", "writable", "e2e"]);

@@ -174,6 +174,7 @@ const EXCLUSIVE = [
     /*  An `e2e` column is a text the engine never reads (col_e2e_fault()
      *  in tr_treedb.c refuses each of these with it)  */
     ["e2e", "hook"], ["e2e", "fkey"], ["e2e", "enum"], ["e2e", "template"],
+    ["e2e", "file"],
     ["e2e", "rowid"], ["e2e", "time"], ["e2e", "now"], ["e2e", "inherit"]
 ];
 

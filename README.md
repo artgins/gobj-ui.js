@@ -1675,11 +1675,20 @@ writes it:
   inline editor.
 - The form has no field for it. Nothing typed in the form goes to the server
   in clear, and an update leaves the value as it is.
+- A copied row (*copy*, *paste*) takes the value along only when the copy
+  keeps its id. The value is bound to the id of its node (the context
+  `<topic>^<id>^<column>`), so in a topic whose store hands out the id
+  (`rowid`, `qualified`) the new node starts with the column empty.
 
 ```js
 {id: "secret", header: "Private notes", type: "string",
  flag: ["persistent", "writable", "e2e"]}
 ```
+
+The column is a plain string: not the `id` nor a `pkey2s`, with no `default`
+(it would be a value in clear) and with no flag that the engine reads. The
+schema editor says so before the publish: *"an e2e column is a plain string
+with no default, and no key"*, with the word that breaks it.
 
 An application reads and writes such a column in a view of its own, which
 has the key of the user:
