@@ -2523,7 +2523,10 @@ function build_form_template(gobj)
         if(col_is_e2e(col)) {
             /*  Its value is of the end user: this form has no key to
              *  show it, and a value typed here would go in clear (the
-             *  server refuses it). An update leaves it as it is.  */
+             *  server refuses it). An update leaves it as it is. A
+             *  create goes without it: when the column is `required`
+             *  the server refuses the create, and the node is made by
+             *  the view of the app, which has the key (README).  */
             continue;
         }
         template.push(col);

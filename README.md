@@ -1652,6 +1652,39 @@ text. A raw read of the schema (`ycommand ... desc`) shows the lower-case text.
 A description added to a column of a topic that exists reaches the GUI only
 after the `topic_version` of the topic goes up, as every change of its columns.
 
+### A column of the end user: the flag `e2e`
+
+A column flagged `e2e` holds a value that the client of its end user
+encrypted with `e2e_encrypt()` of gobj-js. The server has no key, and
+neither has this view. So `C_YUI_TREEDB_TOPIC_WITH_FORM` never shows nor
+writes it:
+
+- The table draws a mask (`••••••`) when the column holds a value, and
+  nothing when it does not. The column has no header filter, no sort and no
+  inline editor.
+- The form has no field for it. Nothing typed in the form goes to the server
+  in clear, and an update leaves the value as it is.
+
+```js
+{id: "secret", header: "Private notes", type: "string",
+ flag: ["persistent", "writable", "e2e"]}
+```
+
+An application reads and writes such a column in a view of its own, which
+has the key of the user:
+
+```js
+const value = await e2e_encrypt(key, text, `notes^${id}^secret`);
+// ...then the update of the node, with `secret: value`
+```
+
+**The generic form does not create a node whose `e2e` column is `required`.**
+The form has no field for the column, so its create goes without the value,
+and the server refuses it for the value that is missing. A topic with such a
+column gets its nodes from the view of the application. If the generic view
+must create nodes of the topic, do not flag the column `required`: the
+application writes its value later.
+
 ### Read-only treedbs: `readonly`
 
 `C_YUI_TREEDB_TOPICS` and `C_YUI_TREEDB_GRAPH` take a **`readonly`** attr; the

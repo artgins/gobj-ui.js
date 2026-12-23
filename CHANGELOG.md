@@ -5,9 +5,11 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased
+## Unreleased (the column flag `e2e`)
 
-- The schema editor knows the column flag `e2e` (SDK after 7.34.57): a value
+It is not in 7.35.3: it goes in the first version after it.
+
+- The schema editor knows the column flag `e2e` (an SDK after 7.35.0): a value
   that the client encrypts with the key of the end user and the server cannot
   read (`e2e.js` of gobj-js). It is in the group `access`, meaningful on a
   `string`, and it excludes the flags that the engine reads (`hook`, `fkey`,
@@ -21,7 +23,10 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
   filter, no sort and no inline editor on it. Its form does not have the
   field, so nothing typed there goes to the server in clear, and an update
   leaves the value as it is. An app reads and writes such a column in its
-  own view, with `e2e_encrypt()` and `e2e_decrypt()` of gobj-js. Test:
+  own view, with `e2e_encrypt()` and `e2e_decrypt()` of gobj-js. So the
+  generic form does not create a node whose `e2e` column is `required`: its
+  create goes without the value and the server refuses it. The README says
+  it (*A column of the end user: the flag `e2e`*). Test:
   `treedb_e2e_cell.wiring.test.js`.
 
 ## 7.34.8 (2026-12-20)
