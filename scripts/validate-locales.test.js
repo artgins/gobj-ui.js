@@ -700,6 +700,31 @@ describe("validate-locales", () => {
         expect(not_dom.out).toMatch(/main\.js:7: yui_shell_show_error\(\) \[1\] is given \$mixed/);
     });
 
+    test("a list that takes a key or an object with keys: the object is read by its properties", () => {
+        let main = (list) => [
+            `import {yui_help_spec} from "@yuneta/gobj-ui/src/yui_help.js";`,
+            `const LIMITS = {key: "limits", cls: "LIMITS"};`,
+            `export let f = (it) => yui_help_spec("H", "h", [${list}], "name");`
+        ].join("\n");
+        let keys = {"lead": "Lead", "limits": "Limits", "it runs": "It runs", "running": "Running",
+                    "name": "Name", "how this view works": "How"};
+        let good = `"lead", LIMITS, {key: "it runs", tag: "is-success", tag_key: "running"}`;
+        let r = run({...BOTH(keys), "src/main.js": main(good)});
+        expect(r.out).not.toContain("cannot follow");
+        expect(r.status).toBe(0);
+        /*  each key of an object is asked for  */
+        for(let k of ["limits", "it runs", "running"]) {
+            let without = {...keys};
+            delete without[k];
+            let m = run({...BOTH(without), "src/main.js": main(good)});
+            expect(m.status).toBe(1);
+            expect(m.out).toContain(k);
+        }
+        /*  a typo, and a key it cannot read, still fail  */
+        expect(run({...BOTH(keys), "src/main.js": main(`{kye: "lead"}`)}).out).toContain("cannot follow");
+        expect(run({...BOTH(keys), "src/main.js": main(`{key: it.x}`)}).out).toContain("[2[].key] is given it.x");
+    });
+
     test("a data marker on what the reader follows to keys FAILS", () => {
         let r = run({...BOTH({"accepted": "x", "x": "x", "k": "x", "fallback": "x"}), "src/main.js": [
             `import {yui_shell_show_info} from "@yuneta/gobj-ui/src/shell_modals.js";`,

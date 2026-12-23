@@ -5672,6 +5672,18 @@ nothing to connect after `createElement2()`.
 An Escape that closes a popover does not also close the window or the dialog
 that contains it (`escape_is_taken()`).
 
+For a popover that is not a help, for example a list of chips, use
+`yui_popover_events()`. It gives the listeners that place the popover next to
+the button that opens it, wherever that button is in the page.
+
+```js
+["button", {popovertarget: "node-realms", class: "button", title: t("realms"),
+            "data-i18n-title": "realms", "aria-label": t("realms"),
+            "data-i18n-aria-label": "realms", i18n: "realms"}, t("realms")],
+["div", {id: "node-realms", popover: "auto", class: "NODE_REALMS yui-help-popover"},
+    chips, yui_popover_events()]
+```
+
 The class `yui-title-line` keeps a title and its (i) in one line. A long title
 wraps its own text.
 

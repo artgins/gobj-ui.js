@@ -5816,6 +5816,26 @@ function holds_only_dom(leaf)
 }
 
 /***************************************************************
+ *  Is a leaf an object literal whose keys the entry reads by name?
+ *  A position can take a key OR an object with keys: the paragraphs of
+ *  yui_help_spec() are "2[]", and "2[].key" of one given as an object.
+ *  At "2[]" the object itself is no key, and its properties are read,
+ *  and held to the rule, at their own positions. One with none of the
+ *  properties the entry names (a typo, `{kye: ...}`) is not excused.
+ ***************************************************************/
+function is_object_read_by_name(leaf, entry, path)
+{
+    if(!leaf.node || leaf.node.type !== "ObjectExpression") {
+        return false;
+    }
+    const names = entry.keys
+        .filter((k) => k.startsWith(`${path}.`))
+        .map((k) => k.slice(path.length + 1).split(/[.[]/)[0]);
+    return leaf.node.properties.some((p) => p.type === "Property" && !p.computed &&
+        names.includes(p.key.type === "Identifier"? p.key.name : String(p.key.value)));
+}
+
+/***************************************************************
  *  The rule a file keeps at every key position of a key function it
  *  calls -- a gobj-ui module (i18n_key_functions.test.js holds it)
  *  and an app's own source (validate-locales fails it): every value
@@ -5823,6 +5843,8 @@ function holds_only_dom(leaf)
  *
  *    a) a string literal, or a `?:` / `||` / `??` of them, nothing,
  *       or DOM (an array spec, createElement2(), ...: is_dom());
+ *       or an object literal, where the entry also names the keys it
+ *       holds (is_object_read_by_name());
  *    b) a `const` the reader follows to one of those (also through a
  *       const object or array, the element of a const array its
  *       `.map()` / for...of iterates, an import of one, a call of a
@@ -5874,7 +5896,9 @@ function call_rule_violations(ast, lib_module, table)
     };
     for(let {entry, call, scope, args} of key_calls(ast, lib_module, table)) {
         for(let path of entry.keys) {
-            check(values_at(call, path, scope, args, fallbacks_of(entry, path)), call, entry.name, path, null);
+            let leaves = values_at(call, path, scope, args, fallbacks_of(entry, path))
+                .filter((leaf) => !is_object_read_by_name(leaf, entry, path));
+            check(leaves, call, entry.name, path, null);
         }
     }
     for(let {call, scope, callback} of translator_callbacks(ast, lib_module)) {

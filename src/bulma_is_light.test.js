@@ -48,11 +48,10 @@ const SRC = dirname(fileURLToPath(import.meta.url));
  */
 const EMITTER = "bulma_tint.js";
 
-/*  Every Bulma colour except 'light' itself. */
-const COLOURS = [
-    "is-primary", "is-link", "is-info", "is-success", "is-warning",
-    "is-danger", "is-black", "is-dark", "is-white", "is-text", "is-ghost"
-];
+/*  The colours that can be softened: not 'light' itself, nor black, dark
+ *  and white (`tag is-dark is-light` reads at 1.28:1 in the dark theme),
+ *  which yui_tint() refuses too. */
+const COLOURS = TINTABLE.map((name) => `is-${name}`);
 
 /*
  *  How far around an occurrence to look for its colour.  The colour does
@@ -108,6 +107,12 @@ describe("the scan itself", () => {
         expect(offenders(bad)).toHaveLength(1);
     });
 
+    it("catches one softened with a colour that cannot be", () => {
+        for(let name of ["black", "dark", "white"]) {
+            expect(offenders(`return ["span", {class: "tag is-${name} is-light"}, "x"];`)).toHaveLength(1);
+        }
+    });
+
     it("accepts one that travels with a colour", () => {
         const good = 'return ["span", {class: `SOMETHING tag is-warning is-light`}, "x"];';
         expect(offenders(good)).toEqual([]);
@@ -161,7 +166,7 @@ describe("yui_tint", () => {
         )) {
             const out = yui_tint(input);
             if(out.includes("is-light")) {
-                expect(out).toMatch(/is-(primary|link|info|success|warning|danger|black|dark|white|text|ghost) is-light/);
+                expect(out).toMatch(/is-(primary|link|info|success|warning|danger|text|ghost) is-light/);
             }
         }
     });

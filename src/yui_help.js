@@ -16,6 +16,7 @@
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
+import {log_error} from "@yuneta/gobj-js";
 import {t} from "i18next";
 import {yui_toolbar_icon} from "./yui_toolbar_icon.js";
 import "./yui_help.css";
@@ -54,8 +55,9 @@ function yui_help_position(button, size, screen)
 
 function place_popover($pop)
 {
-    const $button = $pop.previousElementSibling;
+    const $button = document.querySelector(`[popovertarget="${CSS.escape($pop.id)}"]`);
     if(!$button) {
+        log_error(`yui_help: no button opens the popover '${$pop.id}'`);
         return;
     }
     const pos = yui_help_position(
@@ -103,6 +105,20 @@ function on_toggle(ev)
 }
 
 /***************************************************************
+ *  The listeners that place a popover by the button that opens it
+ *  (its `popovertarget`), for a popover that is not a help: the 4th
+ *  slot of its createElement2 spec. It wears `yui-help-popover`.
+ *
+ *      ["div", {id: "realms", popover: "auto",
+ *               class: "NODE_REALMS yui-help-popover"}, chips,
+ *          yui_popover_events()]
+ ***************************************************************/
+function yui_popover_events()
+{
+    return {beforetoggle: on_before_toggle, toggle: on_toggle};
+}
+
+/***************************************************************
  *  The createElement2 spec of the help: the (i) and its popover.
  *
  *      cls         the logical name: `${cls}_BUTTON`, `${cls}_TEXT`
@@ -146,11 +162,8 @@ function yui_help_spec(cls, id, texts, title_key)
             popover: "auto",
             role: "note",
             class: `${cls}_TEXT yui-help-popover`
-        }, paragraphs, {
-            beforetoggle: on_before_toggle,
-            toggle: on_toggle
-        }]
+        }, paragraphs, yui_popover_events()]
     ]];
 }
 
-export {yui_help_spec, yui_help_position};
+export {yui_help_spec, yui_help_position, yui_popover_events};

@@ -15,8 +15,12 @@
 import {describe, test, expect, vi, afterEach} from "vitest";
 import {createElement2} from "@yuneta/gobj-js";
 
-import {yui_help_spec, yui_help_position} from "./yui_help.js";
+import {yui_help_spec, yui_help_position, yui_popover_events} from "./yui_help.js";
 import {escape_is_taken} from "./escape_taken.js";
+
+if(typeof globalThis.CSS === "undefined" || !globalThis.CSS.escape) {
+    globalThis.CSS = {escape: (s) => s};    // jsdom has none
+}
 
 const SCREEN = {width: 400, height: 800};
 
@@ -70,6 +74,25 @@ describe("the spec", () => {
         expect($p[2].classList.contains("yui-help-legend")).toBe(true);
         expect($p[2].querySelector(".tag.is-success").getAttribute("data-i18n")).toBe("running");
         expect($el.querySelector("button").getAttribute("data-i18n-title")).toBe("what the colors say");
+    });
+});
+
+describe("the listeners of a popover of the app", () => {
+    test("it is placed by the button that opens it, wherever that button is", () => {
+        document.body.innerHTML = '<div><button popovertarget="realms"></button></div><p></p>';
+        document.querySelector("button").getBoundingClientRect =
+            () => ({left: 50, top: 100, bottom: 130});
+        let $pop = createElement2(["div", {id: "realms"}, "chips", yui_popover_events()]);
+        document.body.appendChild($pop);
+        const fire = (type) => $pop.dispatchEvent(
+            Object.assign(new Event(type), {newState: "open"}));
+        fire("beforetoggle");
+        expect($pop.style.visibility).toBe("hidden");
+        fire("toggle");
+        expect($pop.style.visibility).toBe("");
+        expect($pop.style.top).toBe("136px");
+        expect($pop.style.left).toBe("50px");
+        document.body.innerHTML = "";
     });
 });
 

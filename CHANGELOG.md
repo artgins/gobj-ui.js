@@ -5,6 +5,19 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.35.2 (2026-12-23)
+
+- **`validate-locales` accepts the paragraphs `{key, cls}` and the lines of a
+  legend of `yui_help_spec()`.** In 7.35.0 and 7.35.1 it refused the example of
+  the README ("which the reader cannot follow"), and the build of the app
+  stopped. An app that put `/* i18n: data */` before the list can remove it. An
+  object with none of the properties that the function reads still fails.
+- New: `yui_popover_events()`, the listeners that place a popover of the app next
+  to the button that opens it. See the README ("The help of a view").
+- The guard of the library against an unreadable `is-light` no longer takes
+  `is-dark`, `is-black` and `is-white` as colors that can be soft. `yui_tint()`
+  already refused them. No code of the library had one.
+
 ## 7.35.1 (2026-12-23)
 
 - The help of a view (`yui_help_spec()`): the button has the normal size of a

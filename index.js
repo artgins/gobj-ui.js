@@ -168,7 +168,7 @@ export {
     YUI_FILE_ACCEPT, yui_file_size_label, yui_file_sha256, yui_array_buffer_to_base64,
     yui_file_read, yui_files_manifest, yui_file_id_label, yui_file_control
 } from "./src/yui_file_field.js";
-export { yui_help_spec } from "./src/yui_help.js";
+export { yui_help_spec, yui_popover_events } from "./src/yui_help.js";
 export { yui_toolbar } from "./src/yui_toolbar.js";
 export { yui_theme_now, yui_is_dark, yui_watch_theme } from "./src/yui_theme.js";
 export { attach_clear, refresh_clear } from "./src/yui_inputs.js";
