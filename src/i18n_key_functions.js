@@ -328,4 +328,6 @@ export const I18N_KEY_FUNCTIONS = Object.freeze([
         keys: ["2", "2[]", "2[].key", "2[].tag_key", "3"]},
     /*  yui_window_open.js -- the title of the window  */
     {module: "yui_window_open.js", name: "yui_window_open", exported: true, keys: ["2.title"]},
+    /*  yui_table.js -- what a press on a row does  */
+    {module: "yui_table.js", name: "yui_table_create", exported: true, keys: ["1.row_action"]},
 ]);

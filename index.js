@@ -170,6 +170,10 @@ export {
 } from "./src/yui_file_field.js";
 export { yui_help_spec, yui_popover_events } from "./src/yui_help.js";
 export { yui_window_open, yui_window_rows_height } from "./src/yui_window_open.js";
+export {
+    yui_table_create, yui_table_set_data, yui_table_language_changed, yui_table_destroy,
+    yui_summary_chip, yui_summary_refresh,
+} from "./src/yui_table.js";
 export { yui_toolbar } from "./src/yui_toolbar.js";
 export { yui_theme_now, yui_is_dark, yui_watch_theme } from "./src/yui_theme.js";
 export { attach_clear, refresh_clear } from "./src/yui_inputs.js";

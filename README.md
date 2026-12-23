@@ -354,6 +354,16 @@ npm test           # vitest (v2/main only; v1 has no test target)
 npm run qa-history # the shell's browser history in REAL Chromium and Firefox
 ```
 
+The modules of this package import their own `.css` files. If a test of an app
+imports one of them, vitest stops with `Unknown file extension ".css"`. In that
+case, put the package through vite in the `vitest.config.js` of the app:
+
+```js
+export default defineConfig({
+    test: {server: {deps: {inline: [/@yuneta\/gobj-ui/]}}}
+});
+```
+
 `npm run qa-history` (`scripts/qa-history.mjs`) starts the test-app's vite
 dev server and drives its `/history` chapter: a panel with no dock and
 `keep_on_navigate` over a view that writes its position with a `replace`.
@@ -5685,6 +5695,83 @@ without the function. `natural_height` opens the window as tall as its content.
 width. `remember_maximized` keeps the maximized state.
 
 A question that waits for a yes is not a window: use `yui_shell_confirm_*()`.
+
+### A table of a view: `yui_table_create`
+
+`yui_table_standard.js` makes a table with filters and a paginator.
+`yui_table_create()` puts that table in the element `$host`, and adds the
+behavior that Tabulator does not have:
+
+```js
+import {yui_table_create, yui_table_set_data, yui_table_language_changed,
+    yui_table_destroy} from "@yuneta/gobj-ui/src/yui_table.js";
+
+// In mt_start: priv.$table is an element of the view
+priv.table = yui_table_create(priv.$table, {
+    columns:    make_columns,
+    persist_id: "nodes",
+    row_class:  "NODES_ROW",
+    record:     {gobj: gobj, logical_class: "NODE_RECORD", title_of: (row) => row.name}
+});
+
+// In the action that receives the rows
+yui_table_set_data(priv.table, kw.nodes);
+
+// In the action of EV_LANGUAGE_CHANGED
+yui_table_language_changed(priv.table);
+
+// In mt_stop
+priv.table = yui_table_destroy(priv.table);
+
+function make_columns()
+{
+    return [
+        {field: "name",  title: t("name")},
+        {field: "state", title: t("state"),
+            formatter: (cell) => createElement2(
+                ["span", {class: "tag is-success is-light"}, t(/* i18n: data */ cell.getValue())]),
+            headerFilterFunc: yui_text_filter((row) => t(/* i18n: data */ row.state))}
+    ];
+}
+```
+
+- **New rows keep the place of the reader.** `yui_table_set_data()` replaces the
+  rows. The filters, the page and the scroll stay.
+- **The table takes the size of its box.** It does so in a window that the
+  reader resizes, and in a tab that was hidden. With `max_height`, the table is
+  as tall as its rows, up to that height.
+- **A tag filters its column.** A tag (`.tag`) of a column with a text filter or
+  a yes/no filter is a chip. A press shows only the rows with that value, and
+  the next press shows every row. When the cell shows a translated text, give
+  the column a `yui_text_filter()` that reads the same text.
+- **A row opens its record.** With `record`, a press on a row or the Enter key
+  opens a window with the title and the whole value of each column. With
+  `on_row(data)`, the press calls that function, and the view sends itself an
+  event there. In that case, `row_action` is the i18n key that says what the
+  press does.
+- **A formatter returns an element, not a string.** A tag inside a string is not
+  a chip.
+- **`columns` is a function**, so that the titles can change language. When the
+  language changes, the filter that a chip put follows the text of that chip.
+
+The chips of a summary above the table filter it too. Give the table their
+element as `$summary`. A chip can set several filters. After you draw the chips
+again, call `yui_summary_refresh()`:
+
+```js
+$summary.replaceChildren(createElement2(
+    yui_summary_chip("tag is-danger is-light", {state: t("stopped")}, "3 stopped", "3 stopped")));
+yui_summary_refresh(priv.table);
+```
+
+The content of a cell is one line, cut with an ellipsis. For a column that must
+show all its text, add `cssClass: "yui-cell-wrap"` and `variableHeight: true`.
+
+An app that uses this module needs these keys in its locales: `"show only the
+rows with this value"`, `"show every row again"`, `"open the record of this
+row"`, `"the record"`, `"no rows"`, and the keys of the standard table.
+`validate-locales` names each one that is missing. The Table page of the demo
+(`test-app/src/c_demo_table.js`) uses all of it.
 
 ### The help of a view: `yui_help_spec`
 

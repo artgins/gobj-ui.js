@@ -5,6 +5,17 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.35.4 (2026-12-23)
+
+- New: `yui_table_create()` (`src/yui_table.js`), a whole table of a view on the
+  standard table. New rows keep the filters, the page and the scroll. The table
+  takes the size of its box, also in a window that the reader resizes and in a
+  tab that was hidden. A tag filters its column, and a row opens its record in a
+  window. See the README ("A table of a view").
+- New: `yui_summary_chip()`, a chip of a summary that filters the table below it.
+- The README says how to test an app that imports modules of this package with
+  vitest.
+
 ## 7.35.3 (2026-12-23)
 
 - New: `yui_window_open()` (`src/yui_window_open.js`) opens a box of the app in

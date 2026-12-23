@@ -1,0 +1,72 @@
+/***********************************************************************
+ *      yui_table.css — a table of yui_table_create(): the rows that open
+ *      something, and the chips that filter
+ ***********************************************************************/
+.yui-row-opens {
+    cursor: pointer;
+}
+.yui-row-opens:focus-visible {
+    outline: 2px solid var(--bulma-link-on-scheme, var(--bulma-link));
+    outline-offset: -2px;
+}
+
+/*  A long text of a cell, whole, in as many lines as it needs: the column
+ *  also says `variableHeight: true`  */
+.tabulator .tabulator-cell.yui-cell-wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/*  A tag of a column that filters it, and a chip of the summary  */
+.yui-filter-chip,
+.yui-summary-chip {
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+.yui-summary-chip.tags {
+    background: none;
+    padding: 0;
+}
+.yui-filter-chip:hover,
+.yui-summary-chip:hover {
+    text-decoration: underline;
+}
+.yui-filter-chip:focus-visible,
+.yui-summary-chip:focus-visible {
+    outline: 2px solid var(--bulma-link-on-scheme, var(--bulma-link));
+    outline-offset: 1px;
+}
+.yui-filter-chip.is-pressed,
+.yui-summary-chip.is-pressed,
+.yui-summary-chip.is-pressed .tag {
+    font-weight: 700;
+}
+/*  Pressed: solid blue, dark enough for its white text in both themes  */
+.tag.is-link.yui-chip-pressed {
+    background-color: hsl(var(--bulma-link-h), var(--bulma-link-s), 45%);
+    color: #fff;
+}
+
+/*  The record of a row: each name and its value side by side, one under
+ *  the other on a phone  */
+.yui-record {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.4rem 1rem;
+    margin: 0;
+}
+.yui-record-value {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+@media screen and (max-width: 768px) {
+    .yui-record {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+    .yui-record-value {
+        margin-bottom: 0.6rem;
+    }
+}
