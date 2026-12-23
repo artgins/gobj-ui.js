@@ -5,6 +5,26 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.35.3 (2026-12-23)
+
+- New: `yui_window_open()` (`src/yui_window_open.js`) opens a box of the app in
+  a `C_YUI_WINDOW` with the norms of a window of a view. It opens one window of
+  a name at a time, as tall as its content or as the rows of its table, and
+  where the reader left it. With `fills`, a table or a list takes the height of
+  the window. See the README ("A window of a view").
+- New attributes of `C_YUI_WINDOW`, both off by default. `natural_height` opens
+  the window as tall as its content, and the handle can then change that
+  height. `remember_maximized` keeps whether the reader left the window
+  maximized.
+- A maximized window does not move by its title bar or by its handle. Up to
+  7.35.2 a drag saved the size of the screen as the size of the window.
+- A window that opens maximized on a phone goes back to its own size when the
+  screen grows. Up to 7.35.2 it went back to the size of the phone.
+- **`validate-locales` reads the `title` of a `C_YUI_WINDOW` as an i18n key**,
+  when the call that creates the window contains it. An app with a title that is
+  not in its locales, or with `title: t("...")`, now fails its build. For a
+  title that is data, use `title_prefix`.
+
 ## 7.35.2 (2026-12-23)
 
 - **`validate-locales` accepts the paragraphs `{key, cls}` and the lines of a

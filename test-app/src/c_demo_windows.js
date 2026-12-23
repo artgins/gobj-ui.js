@@ -15,6 +15,10 @@
  *      icon-bar; while the strip is not in the DOM the manager falls
  *      back to a floating dock (bottom-left) by contract.
  *
+ *      "text window" and "list window" open a box of the app with
+ *      yui_window_open(): one window of a name, as tall as its content
+ *      or as its rows, kept where the reader leaves it.
+ *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
@@ -24,13 +28,14 @@ import {
     gobj_parent,
     gobj_read_attr, gobj_read_pointer_attr, gobj_write_attr,
     gobj_subscribe_event,
-    gobj_create, gobj_start,
+    gobj_create, gobj_start, gobj_send_event,
     gobj_find_service,
     createElement2,
     refresh_language,
     gobj_stop_children,
 } from "@yuneta/gobj-js";
 
+import {yui_window_open} from "@yuneta/gobj-ui/src/yui_window_open.js";
 import {lead_block} from "./demo_lead.js";
 
 import {t} from "i18next";
@@ -41,6 +46,7 @@ import {t} from "i18next";
  ***************************************************************/
 const GCLASS_NAME = "C_DEMO_WINDOWS";
 
+const LIST_ROWS = 60;
 const WINDOW_ICONS = ["yi-terminal", "yi-gear", "yi-eye", "yi-envelope"];
 
 
@@ -186,6 +192,26 @@ function spawn_window(gobj)
 }
 
 /***************************************************************
+ *  A button of the card that opens a box: it sends `event`
+ ***************************************************************/
+function open_button(gobj, cls, icon, key, event)
+{
+    return ["button", {
+        class: `${cls} button`,
+        title: t(key), "data-i18n-title": key,
+        "aria-label": t(key), "data-i18n-aria-label": key
+    }, [
+        ["i", {class: icon, "aria-hidden": "true"}],
+        ["span", {class: "is-hidden-mobile", i18n: key, style: "padding-left:5px;"}, key]
+    ], {
+        click: function(evt) {
+            evt.stopPropagation();
+            gobj_send_event(gobj, event, {}, gobj);
+        }
+    }];
+}
+
+/***************************************************************
  *  Build the card: header + "new window" button + inline dock
  *  strip (the window manager mounts its chips here) + echo line.
  ***************************************************************/
@@ -220,7 +246,9 @@ function build_ui(gobj)
                         evt.stopPropagation();
                         spawn_window(gobj);
                     }
-                }]
+                }],
+                open_button(gobj, "DEMO_WINDOWS_TEXT", "yi-circle-info", "text window", "EV_OPEN_TEXT_WINDOW"),
+                open_button(gobj, "DEMO_WINDOWS_LIST", "yi-list", "list window", "EV_OPEN_LIST_WINDOW")
             ]],
             ["p", {class: "DEMO_WINDOWS_DOCK_LABEL is-size-7 yui-text-quiet mb-1",
                    i18n: "Dock (minimized windows land here):"},
@@ -260,6 +288,51 @@ function set_result(gobj, text)
 
 
 /***************************************************************
+ *  A box as tall as its text
+ ***************************************************************/
+function ac_open_text_window(gobj, event, kw, src)
+{
+    let $box = createElement2(["div", {class: "DEMO_TEXT_BOX"}, [
+        ["p", {class: "mb-2", i18n: "This window opens as tall as its text."},
+            t("This window opens as tall as its text.")],
+        ["p", {i18n: "Move it, resize it or maximize it, then close it: it opens again as you left it."},
+            t("Move it, resize it or maximize it, then close it: it opens again as you left it.")]
+    ]]);
+    yui_window_open(gobj, $box, {
+        logical_class: "DEMO_TEXT_WINDOW",
+        title:         "text window",
+        width:         300,
+    });
+    return 0;
+}
+
+/***************************************************************
+ *  A list that fills the window
+ ***************************************************************/
+function ac_open_list_window(gobj, event, kw, src)
+{
+    let rows = [];
+    for(let i = 1; i <= LIST_ROWS; i++) {
+        rows.push(["li", {class: "py-1"}, `#${i}`]);
+    }
+    let $box = createElement2(["div", {class: "DEMO_LIST_BOX"}, [
+        ["p", {class: "mb-2", i18n: "The list takes the height of the window and scrolls inside."},
+            t("The list takes the height of the window and scrolls inside.")],
+        ["ul", {class: "DEMO_LIST yui-window-fill", tabindex: "0"}, rows]
+    ]]);
+    yui_window_open(gobj, $box, {
+        logical_class: "DEMO_LIST_WINDOW",
+        title_prefix:  String(LIST_ROWS),
+        title:         "list window",
+        icon:          "yi-list",
+        width:         520,
+        rows:          LIST_ROWS,
+        fills:         true,
+    });
+    return 0;
+}
+
+/***************************************************************
  *              FSM
  ***************************************************************/
 const gmt = {
@@ -281,10 +354,14 @@ function create_gclass(gclass_name)
 
     const states = [
         ["ST_IDLE", [
+            ["EV_OPEN_TEXT_WINDOW", ac_open_text_window, null],
+            ["EV_OPEN_LIST_WINDOW", ac_open_list_window, null]
         ]]
     ];
 
     const event_types = [
+        ["EV_OPEN_TEXT_WINDOW", 0],
+        ["EV_OPEN_LIST_WINDOW", 0]
     ];
 
     __gclass__ = gclass_create(

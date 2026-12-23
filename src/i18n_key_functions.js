@@ -326,4 +326,6 @@ export const I18N_KEY_FUNCTIONS = Object.freeze([
      *  its legend, and the name of its button  */
     {module: "yui_help.js", name: "yui_help_spec", exported: true,
         keys: ["2", "2[]", "2[].key", "2[].tag_key", "3"]},
+    /*  yui_window_open.js -- the title of the window  */
+    {module: "yui_window_open.js", name: "yui_window_open", exported: true, keys: ["2.title"]},
 ]);

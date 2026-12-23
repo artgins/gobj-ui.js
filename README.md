@@ -5625,6 +5625,67 @@ Why each point:
   a click can hit the control that is now in its old place. A row of
   controls is the worst place for a move, because the reader acts on it.
 
+### A window of a view: `yui_window_open`
+
+A view opens its detail (a record, a form, a history) in a window that the
+reader can move, resize and maximize. `yui_window_open()` creates that
+`C_YUI_WINDOW` and starts it.
+
+```js
+import {yui_window_open} from "@yuneta/gobj-ui/src/yui_window_open.js";
+
+const $box = createElement2(["div", {}, [
+    ["p", {class: "mb-2", i18n: "history lead"}, t("history lead")],
+    ["div", {class: "HISTORY_TABLE yui-window-fill"}, []]
+]]);
+yui_window_open(gobj, $box, {
+    logical_class: "NODE_HISTORY_WINDOW",
+    title_prefix:  node_name,       // data, never translated
+    title:         "history",       // the key
+    icon:          "yi-list",
+    rows:          rows.length,     // the rows of its table
+    fills:         true
+});
+```
+
+The options are:
+
+| Option | Meaning |
+|---|---|
+| `logical_class` | The logical class of the window. |
+| `name` | The name of its service. The default is the first class of `logical_class`. |
+| `title`, `title_prefix`, `icon` | The title bar. `title` is an i18n key, and `title_prefix` is data. |
+| `width` | In pixels. The default is 1000. |
+| `height` | In pixels. Without it, `rows` gives the height. Without both, it is the height of the content, at most 85% of the screen. |
+| `rows` | The number of rows of its table. The window opens with space for 3 to 12 rows. |
+| `fills` | The element with the class `yui-window-fill` takes the height that the rest leaves, and it scrolls inside. |
+| `many` | `{x, y}`. Several windows of the kind can be open, each with its own `name`. Each one opens a step from the one before. |
+| `modal` | `true` for a form with a text to lose. |
+| `focus` | What takes the focus, as in `C_YUI_WINDOW`. `0` is the first control of a form. |
+| `on_close` | The function to call when the window closes. |
+
+The function returns the window, a gobj that belongs to `gobj`. Send
+`EV_CLOSE_WINDOW` to close it, and `EV_SHOW` to put it in front of the others.
+
+There is one window of a name at a time. When you open a second one, the first
+one closes, and its `on_close` runs before the new one exists. If the first one
+does not close (a subscriber of `EV_WINDOW_TO_CLOSE` keeps it), the function
+shows it and returns `null`.
+
+The browser keeps the position, the size and the maximized state by the name
+of the window. A window of `many` keeps nothing. On a phone, a window is a
+sheet that fills the screen.
+
+`$box` must be complete when you call the function, because the function
+measures it. In a window with `fills`, do not give the table a maximum height.
+
+Two attributes of `C_YUI_WINDOW` do part of this work, and you can use them
+without the function. `natural_height` opens the window as tall as its content.
+`content_size` keeps the height automatic, so the handle changes only the
+width. `remember_maximized` keeps the maximized state.
+
+A question that waits for a yes is not a window: use `yui_shell_confirm_*()`.
+
 ### The help of a view: `yui_help_spec`
 
 The explanation of a view is in a popover, not on the page at all times. An

@@ -323,6 +323,23 @@ describe("validate-locales", () => {
         expect(r.out).not.toContain(`"variable_key"`);
     });
 
+    test("the title of a window is a key: C_YUI_WINDOW's, and the one of yui_window_open()", () => {
+        let r = run({...BOTH({}), "src/main.js": [
+            `import {yui_window_open} from "@yuneta/gobj-ui/src/yui_window_open.js";`,
+            `gobj_create_service("w", "C_YUI_WINDOW", {title_prefix: "data one", title: "window key"}, gobj);`,
+            `gobj_create_service("p", "C_OTHER", {title: "not a window"}, gobj);`,
+            `gobj_create_service("v", "C_YUI_WINDOW", {title: some_name}, gobj);`,
+            `yui_window_open(gobj, $box, {name: "n", title_prefix: "data two", title: "opened key"});`,
+        ].join("\n")});
+        expect(r.status).toBe(1);
+        expect(r.out).toContain(`defined in NO locale: "window key"`);
+        expect(r.out).toContain(`defined in NO locale: "opened key"`);
+        expect(r.out).not.toMatch(/data one|data two|not a window|some_name/);
+        r = run({...BOTH({"window key": "clave"}), "src/main.js":
+            `gobj_create_service("w", "C_YUI_WINDOW", {title: t("window key")}, gobj);`});
+        expect(r.status, "a translated title never changes language").toBe(1);
+    });
+
     test("a key a mounted module hands to its own helper is asked for (expand loaded)", () => {
         let app = (dict) => ({...BOTH(dict),
             "src/main.js": `import {register_c_yui_json} from "@yuneta/gobj-ui/src/c_yui_json.js";`});

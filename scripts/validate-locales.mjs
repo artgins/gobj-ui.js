@@ -6346,6 +6346,25 @@ function list_mutations(ast, lists = [])
 const CODE_KEY_MODULES = new Set(["schema_validate.js", "schema_import.js", "c_yui_schema_editor.js"]);
 
 /***************************************************************
+ *  The `title` of a C_YUI_WINDOW, an i18n key: the property of the
+ *  attributes written in the call that creates it --
+ *  gobj_create*("name", "C_YUI_WINDOW", {title: "keys"}, parent) --
+ *  or null. Attributes made elsewhere are not read.
+ ***************************************************************/
+const GOBJ_CREATE_RE = /^gobj_create(?:_service|_default_service|_volatil|_pure_child)?$/;
+
+function window_title_property(call)
+{
+    let [, gclass, attrs] = call.arguments;
+    if(!GOBJ_CREATE_RE.test(callee_name(call.callee) || "") ||
+            static_string(gclass) !== "C_YUI_WINDOW" ||
+            !attrs || attrs.type !== "ObjectExpression") {
+        return null;
+    }
+    return attrs.properties.find((p) => p.type === "Property" && prop_name(p) === "title") || null;
+}
+
+/***************************************************************
  *  Every place a parsed file READS a key, with the leaves of what
  *  stands there (leaves_of(), values_at()):
  *
@@ -6363,7 +6382,8 @@ const CODE_KEY_MODULES = new Set(["schema_validate.js", "schema_import.js", "c_y
  *      "property"    an `i18n` or `data-i18n*` property of an object
  *                    literal (`{[ATTR]: k}` with ATTR a const bound to
  *                    one), one of ctx.attr_keys, or a `code` in a module
- *                    of CODE_KEY_MODULES
+ *                    of CODE_KEY_MODULES. Also the `title` of a
+ *                    C_YUI_WINDOW (window_title_property())
  *      "array"       an element of one of ctx.array_keys
  *      "assignment"  `x.i18n = <key>`, `x["data-i18n-title"] = <key>`,
  *                    `x[ATTR] = <key>`, `el.dataset.i18nTitle = <key>`
@@ -6426,6 +6446,10 @@ function key_places(ast, ctx = {})
                     break;
                 }
                 let name = callee_name(n.callee);
+                let title_prop = window_title_property(n);
+                if(title_prop) {
+                    read("property", title_prop.value, [...ancestors, n, n.arguments[2], title_prop], title_prop);
+                }
                 if(c && c.kind === "t") {
                     read_t(c.args? c.args[0] : null, [...ancestors, n], n);
                 } else if((name === "setAttribute" && n.arguments.length >= 2)

@@ -116,6 +116,9 @@ const WC_CLOSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 
  *  full-screen sheet (no float / drag / resize). */
 const MOBILE_MAX = 768;
 
+/*  The most a window with `natural_height` takes of the screen.  */
+const NATURAL_HEIGHT_MAX = 0.85;
+
 /*  The band a FLOATING dock keeps at the top or the foot of the
  *  viewport (C_YUI_WINDOW_MANAGER publishes it on the root element).
  *  A window that fills the screen -- the sheet of a phone, a
@@ -149,6 +152,8 @@ SDATA(data_type_t.DTP_POINTER, "footer",       0,  null,   "Can be a gobj with $
 SDATA(data_type_t.DTP_BOOLEAN,  "center",       0,  true,   "Center the window"),
 SDATA(data_type_t.DTP_BOOLEAN,  "force_center", 0,  false,  "After resize, re-center"),
 SDATA(data_type_t.DTP_BOOLEAN,  "content_size", 0,  false,  "Height automatic, consider use max-height"),
+SDATA(data_type_t.DTP_BOOLEAN,  "natural_height",0, false,  "Open as tall as the content (at most 85% of the screen, `height` when it cannot be measured) and stay at that height: unlike `content_size`, the handle changes it. A saved size wins. The body must be complete when the window is created"),
+SDATA(data_type_t.DTP_BOOLEAN,  "remember_maximized", 0, false, "Keep whether the reader left the window maximized, by the name of the service, and open the next one of that name the same way (it wins over `openMaximized`)"),
 SDATA(data_type_t.DTP_BOOLEAN,  "resizable",    0,  true,   "Allow resizing"),
 SDATA(data_type_t.DTP_BOOLEAN,  "showFooter",   0,  true,   "Show footer"),
 SDATA(data_type_t.DTP_BOOLEAN,  "openMaximized",0,  false,  "Open the window maximized"),
@@ -176,6 +181,8 @@ SDATA_END()
 
 let PRIVATE_DATA = {
     prevSize: 0,
+    /*  `natural_height`: the content is still to be measured. */
+    fit_height: false,
     /*  The window lives in the place the shell gives it (its host
      *  named no `$parent`, or the one it named went with a shell):
      *  it follows the shell, see ac_shell_changed().  */
@@ -769,6 +776,8 @@ function build_ui(gobj)
         footer = gobj_read_attr(footer, "$container");
     }
 
+    gobj.priv.fit_height = gobj_read_bool_attr(gobj, "natural_height");
+
     /*----------------------------------------------*
      *  Layout Schema
      *----------------------------------------------*/
@@ -802,6 +811,7 @@ function build_ui(gobj)
                 gobj_write_attr(gobj, "y", rect.y);
                 gobj_write_attr(gobj, "width", rect.width);
                 gobj_write_attr(gobj, "height", rect.height);
+                gobj.priv.fit_height = false;
             }
         }
     }
@@ -1116,7 +1126,12 @@ function build_ui(gobj)
     }
     $parent.appendChild(window_root(gobj));
 
-    if (gobj_read_bool_attr(gobj, "openMaximized")) {
+    if(!mobile && gobj.priv.fit_height) {
+        fit_natural_height(gobj);
+        place_desired_rect(gobj);
+    }
+
+    if (opens_maximized(gobj)) {
         max(gobj);
     } else if(!mobile) {
         if(gobj_read_bool_attr(gobj, "content_size")) {
@@ -1287,6 +1302,74 @@ function window_place(gobj)
 }
 
 /************************************************************
+ *  `natural_height`: the height of the content becomes the
+ *  `height` of the window, once. Measured in its place, with the
+ *  styles it has there, before the browser paints. A window that
+ *  opens as the sheet of a phone is measured when it stops being
+ *  one.
+ ************************************************************/
+function fit_natural_height(gobj)
+{
+    let $container = gobj_read_attr(gobj, "$container");
+    let vw = window.innerWidth || document.documentElement.offsetWidth;
+    let vh = window.innerHeight || document.documentElement.offsetHeight;
+
+    gobj.priv.fit_height = false;
+    $container.style.width = Math.min(gobj_read_integer_attr(gobj, "width"), vw) + 'px';
+    $container.style.height = 'auto';
+    let height = Math.ceil($container.getBoundingClientRect().height);
+    if(height > 0) {
+        height = Math.min(height, Math.round(vh * NATURAL_HEIGHT_MAX));
+        gobj_write_integer_attr(gobj, "height", height);
+    }
+}
+
+/************************************************************
+ *  Put the window at its DESIRED rect (the attrs x, y, width and
+ *  height), clamped to the screen
+ ************************************************************/
+function place_desired_rect(gobj)
+{
+    let $container = gobj_read_attr(gobj, "$container");
+    let rect = do_fix_dimension_to_screen(
+        gobj,
+        gobj_read_integer_attr(gobj, "x"),
+        gobj_read_integer_attr(gobj, "y"),
+        gobj_read_integer_attr(gobj, "width"),
+        gobj_read_integer_attr(gobj, "height")
+    );
+    if(gobj_read_bool_attr(gobj, "center")) {
+        rect = do_center(gobj, rect.x, rect.y, rect.width, rect.height);
+    }
+    $container.style.left = rect.x + 'px';
+    $container.style.top = rect.y + 'px';
+    $container.style.width = rect.width + 'px';
+    $container.style.height = gobj_read_bool_attr(gobj, "content_size") ? "auto" : parseInt(rect.height) + 'px';
+}
+
+/************************************************************
+ *  `remember_maximized`: kept by the name of the service, as the
+ *  rect of `auto_save_size_and_position` is
+ ************************************************************/
+function maximized_key(gobj)
+{
+    if(!gobj_read_bool_attr(gobj, "remember_maximized") || !gobj_is_service(gobj)) {
+        return null;
+    }
+    return `${gobj_name(gobj)}-maximized`;
+}
+
+function opens_maximized(gobj)
+{
+    let key = maximized_key(gobj);
+    let kept = key ? kw_get_local_storage_value(key) : null;
+    if(kept === true || kept === false) {
+        return kept;
+    }
+    return gobj_read_bool_attr(gobj, "openMaximized");
+}
+
+/************************************************************
  *
  ************************************************************/
 function toggle(gobj)
@@ -1295,6 +1378,10 @@ function toggle(gobj)
         min(gobj);
     } else {
         max(gobj);
+    }
+    let key = maximized_key(gobj);
+    if(key) {
+        kw_set_local_storage_value(key, gobj_read_bool_attr(gobj, "maximized"));
     }
 }
 
@@ -1306,7 +1393,12 @@ function max(gobj)
     let priv = gobj.priv;
 
     let $container = gobj_read_attr(gobj, "$container");
-    priv.prevSize = $container.getBoundingClientRect();
+    if(is_mobile()) {
+        /*  The rect of the sheet is no size to go back to.  */
+        priv.prevSize = null;
+    } else {
+        priv.prevSize = $container.getBoundingClientRect();
+    }
 
     let rect = fill_work_area($container);
 
@@ -1344,6 +1436,17 @@ function min(gobj)
     let priv = gobj.priv;
 
     let rect = priv.prevSize;
+    if(!rect || priv.fit_height) {
+        if(priv.fit_height) {
+            fit_natural_height(gobj);
+        }
+        rect = {
+            x: gobj_read_integer_attr(gobj, "x"),
+            y: gobj_read_integer_attr(gobj, "y"),
+            width: gobj_read_integer_attr(gobj, "width"),
+            height: gobj_read_integer_attr(gobj, "height")
+        };
+    }
     rect = do_fix_dimension_to_screen(gobj, rect.x, rect.y, rect.width, rect.height);
     if (gobj_read_bool_attr(gobj, "center")) {
         rect = do_center(gobj, rect.x, rect.y, rect.width, rect.height);
@@ -1401,8 +1504,9 @@ function whole_rect(rect)
  ************************************************************/
 function mvStart(gobj, evt)
 {
-    /*  No window-dragging on a mobile full-screen sheet. */
-    if(is_mobile()) {
+    /*  No window-dragging on a mobile full-screen sheet, nor on a
+     *  maximized one: the screen would be saved as its size. */
+    if(is_mobile() || gobj_read_bool_attr(gobj, "maximized")) {
         return;
     }
 
@@ -1474,6 +1578,10 @@ function mvStart(gobj, evt)
  ************************************************************/
 function rsStart(gobj, evt)
 {
+    if(is_mobile() || gobj_read_bool_attr(gobj, "maximized")) {
+        return;
+    }
+
     let $container = gobj_read_attr(gobj, "$container");
 
     let window_rect = $container.getBoundingClientRect();
@@ -1639,18 +1747,10 @@ function handleResize(gobj)
      *  Clamping the current rect made the window shrink on mobile
      *  and never grow back on desktop (every resize started from
      *  the already-shrunk size).  Position is kept and re-clamped. */
-    let want_x = gobj_read_integer_attr(gobj, "x");
-    let want_y = gobj_read_integer_attr(gobj, "y");
-    let want_w = gobj_read_integer_attr(gobj, "width");
-    let want_h = gobj_read_integer_attr(gobj, "height");
-    let rect = do_fix_dimension_to_screen(gobj, want_x, want_y, want_w, want_h);
-    if(gobj_read_bool_attr(gobj, "center")) {
-        rect = do_center(gobj, rect.x, rect.y, rect.width, rect.height);
+    if(gobj.priv.fit_height) {
+        fit_natural_height(gobj);
     }
-    $container.style.left = rect.x + 'px';
-    $container.style.top = rect.y + 'px';
-    $container.style.width = rect.width + 'px';
-    $container.style.height = gobj_read_bool_attr(gobj, "content_size") ? "auto" : parseInt(rect.height) + 'px';
+    place_desired_rect(gobj);
 }
 
 

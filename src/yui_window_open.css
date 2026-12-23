@@ -1,0 +1,38 @@
+/***********************************************************************
+ *      yui_window_open.css — the box of a window opened with
+ *      yui_window_open()
+ *
+ *      The box is as tall as its content, and the window scrolls. With
+ *      `fills` (is-filled) the box takes the window, and its
+ *      yui-window-fill takes what the rest leaves and scrolls inside.
+ ***********************************************************************/
+.yui-window-boxed > .WINDOW_BODY {
+    display: flex;
+    flex-direction: column;
+}
+.yui-window-box {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
+}
+.yui-window-box.is-filled {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+.yui-window-box > * {
+    flex: none;
+}
+.yui-window-box .yui-window-fill {
+    flex: 1 1 auto;
+    min-height: 8rem;
+    max-height: none;
+    overflow: auto;
+}
+/*  A fill inside another one: the outer one only hands its height on  */
+.yui-window-box .yui-window-fill:has(> .yui-window-fill) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
