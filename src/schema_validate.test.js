@@ -25,7 +25,7 @@ function schema(overrides)
              topic_version: o.dep_version === undefined ? 1 : o.dep_version,
              treedbs: ["treedbs^db^topics"]},
             {id: "db.users", value: "users", order: 2, pkey: o.users_pkey || "id",
-             topic_version: 1, pkey2s: o.users_pkey2s,
+             topic_version: 1, pkey2s: o.users_pkey2s, tkey: o.users_tkey,
              treedbs: ["treedbs^db^topics"]},
         ],
         cols: [
@@ -213,9 +213,10 @@ describe("the column itself", () => {
 
     test("an e2e column that the treedb refuses, and why", () => {
         const CODE = "an e2e column is a plain string with no default, and no key";
-        const why = (record, users_pkey2s) => {
+        const why = (record, users_pkey2s, users_tkey) => {
             const f = validate_schema(schema({
                 users_pkey2s: users_pkey2s,
+                users_tkey: users_tkey,
                 extra_col: Object.assign({id: "db.users.x", value: "x", order: 9, type: "string",
                     flag: ["persistent", "writable", "e2e"], topics: ["topics^db.users^cols"]}, record)
             }));
@@ -231,6 +232,9 @@ describe("the column itself", () => {
         expect(why({flag: ["e2e", "file"]})).toEqual(["error users.x: file"]);
         expect(why({}, ["x"])).toEqual(["error users.x: pkey2s"]);
         expect(why({}, "x")).toEqual(["error users.x: pkey2s"]);
+        /*  The time of the record: the engine would read the ciphertext  */
+        expect(why({}, undefined, "x")).toEqual(["error users.x: tkey"]);
+        expect(why({}, undefined, "tm")).toEqual([]);
         expect(why({id: "db.users.id", value: "id"})).toEqual(["error users.id: id"]);
     });
 

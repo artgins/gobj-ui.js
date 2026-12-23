@@ -16,7 +16,7 @@ It is not in 7.35.5: it goes in the first version after it.
   `enum`, `template`, `file`, `rowid`, `time`, `now`, `inherit`), as the C
   side refuses them. The validation also says, before the publish, what the C
   side refuses of such a column: another type, a `default`, one of those
-  flags, or a column that is the `id` or a `pkey2s`. **Two new keys for the
+  flags, or a column that is the `id`, a `pkey2s` or the `tkey`. **Two new keys for the
   locales of every app that mounts the schema editor**: *"encrypted by the
   client with the key of the end user; the server cannot read it"*
   (`SCHEMA_FLAGS_I18N_KEYS`) and *"an e2e column is a plain string with no
@@ -24,7 +24,10 @@ It is not in 7.35.5: it goes in the first version after it.
 - `C_YUI_TREEDB_TOPIC_WITH_FORM` has no key of the end user, so it never
   shows nor writes an `e2e` column. Its table draws a mask (`••••••`) when
   the column holds a value and nothing when it does not, with no header
-  filter, no sort and no inline editor on it. Its form does not have the
+  filter, no sort and no inline editor on it. The search box does not look at
+  the stored text (a short term matched it by chance), and the CSV of the
+  table holds the mask. The popover of a node in the graph shows the mask
+  too. Its form does not have the
   field, so nothing typed there goes to the server in clear, and an update
   leaves the value as it is. A copied row takes the value along only when
   the copy keeps its id: the value is bound to it. An app reads and writes such a column in its

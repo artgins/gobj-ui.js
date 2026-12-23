@@ -66,7 +66,7 @@ const NOT_WITH_E2E = [
  *  What the treedb refuses of a column flagged `e2e`, as the word
  *  of the schema that breaks it ("" when nothing does): its type,
  *  a flag the engine reads, `default` (a value in clear), or the
- *  key it is part of (`id`, `pkey2s`).
+ *  key it is (`id`, `pkey2s`, or `tkey`, the time of the record).
  ***************************************************************/
 function e2e_fault(topic, col, flags)
 {
@@ -79,6 +79,9 @@ function e2e_fault(topic, col, flags)
     }
     if(topic_pkey2s(topic.record).indexOf(col.name) >= 0) {
         return "pkey2s";
+    }
+    if(col.name === topic.tkey) {
+        return "tkey";
     }
     if(!is_empty_value(record.default)) {
         return "default";

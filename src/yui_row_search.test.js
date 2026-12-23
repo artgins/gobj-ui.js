@@ -3,6 +3,15 @@ import {describe, it, expect} from "vitest";
 import {row_matches, is_fkey_ref, is_hook_size} from "./yui_row_search.js";
 
 describe("row_matches", () => {
+    it("a column the reader does not see is not looked at", () => {
+        const notes = {id: "1", title: "one", secret: "e2e:1:k:AAAAanaAAAAAAAAA:QUJD"};
+        expect(row_matches(notes, "ana")).toBe(true);
+        expect(row_matches(notes, "ana", ["secret"])).toBe(false);
+        expect(row_matches(notes, "e2e", ["secret"])).toBe(false);
+        expect(row_matches(notes, "one", ["secret"])).toBe(true);
+        expect(row_matches(notes, "one", [])).toBe(true);
+    });
+
     const row = {
         id: "D00000042",
         name: "",

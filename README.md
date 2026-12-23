@@ -1672,9 +1672,15 @@ writes it:
 
 - The table draws a mask (`••••••`) when the column holds a value, and
   nothing when it does not. The column has no header filter, no sort and no
-  inline editor.
+  inline editor. The search box does not look at the stored text, and the CSV
+  of the table holds the mask.
 - The form has no field for it. Nothing typed in the form goes to the server
-  in clear, and an update leaves the value as it is.
+  in clear, and an update leaves the value as it is. In a topic whose `pkey`
+  is `rowid`, the edit of a node makes a new node: the new one starts with the
+  column empty, and the old one keeps its value.
+- The popover of a node in the graph (`C_G6_NODES_TREE`) shows the same mask.
+  The views of raw json show the stored text, because they show what the store
+  holds.
 - A copied row (*copy*, *paste*) takes the value along only when the copy
   keeps its id. The value is bound to the id of its node (the context
   `<topic>^<id>^<column>`), so in a topic whose store hands out the id
@@ -1685,7 +1691,7 @@ writes it:
  flag: ["persistent", "writable", "e2e"]}
 ```
 
-The column is a plain string: not the `id` nor a `pkey2s`, with no `default`
+The column is a plain string: not the `id`, a `pkey2s` nor the `tkey`, with no `default`
 (it would be a value in clear) and with no flag that the engine reads. The
 schema editor says so before the publish: *"an e2e column is a plain string
 with no default, and no key"*, with the word that breaks it.

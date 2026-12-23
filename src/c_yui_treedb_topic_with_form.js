@@ -100,6 +100,7 @@ import {
     yui_svg_icon_element
 } from "./lib_icons.js";
 import {row_matches} from "./yui_row_search.js";
+import {col_is_e2e, e2e_columns, e2e_mask} from "./treedb_e2e.js";
 
 import i18next, {t} from "i18next";
 import {safe_locale} from "./yui_date_text.js";
@@ -1640,6 +1641,7 @@ function create_tabulator(gobj)
         const is_e2e = col_is_e2e(col);
         if(is_e2e) {
             colDef.formatter = e2e_cell_formatter;
+            colDef.accessorDownload = e2e_mask;     // the CSV holds what the table shows
             colDef.headerSort = false;
         }
         if(with_header_filters && !is_e2e) {
@@ -2256,27 +2258,16 @@ function icon_formatter(cell)
 }
 
 /************************************************************
- *  Is it a column flagged `e2e`: a value that the client of its
- *  end user encrypted (e2e.js of gobj-js), which nobody else
- *  reads. Asked to the flag itself, so it does not depend on the
- *  gobj-js that is installed.
- ************************************************************/
-function col_is_e2e(col)
-{
-    return Array.isArray(col.flag) && col.flag.indexOf("e2e") >= 0;
-}
-
-/************************************************************
  *  Cell of an `e2e` column: a mask when it holds a value, and
  *  nothing when it does not. Never the stored text.
  ************************************************************/
 function e2e_cell_formatter(cell)
 {
-    let value = cell.getValue();
-    if(!is_string(value) || empty_string(value)) {
+    let mask = e2e_mask(cell.getValue());
+    if(!mask) {
         return "";
     }
-    return createElement2(["span", {class: "E2E_CELL yui-text-quiet"}, "\u2022\u2022\u2022\u2022\u2022\u2022"]);
+    return createElement2(["span", {class: "E2E_CELL yui-text-quiet"}, mask]);
 }
 
 /************************************************************
@@ -3463,14 +3454,18 @@ function apply_row_filters(gobj)
         tabulator.clearFilter();
         return;
     }
+    let desc = gobj_read_attr(gobj, "desc");
+    let hidden = e2e_columns(desc ? desc.cols : null);
     tabulator.setFilter(function(data) {
         if(pf && !row_links_to(gobj, data, pf)) {
             return false;
         }
         /*  A treedb row is not flat: an fkey arrives as a list of
          *  objects. `row_matches()` walks into them and reads only the
-         *  `id` of an fkey. See yui_row_search.js.  */
-        return !term || row_matches(data, term);
+         *  `id` of an fkey. See yui_row_search.js.  An `e2e` column
+         *  is a mask in the table: its ciphertext would match a short
+         *  term by chance, in a row that shows no reason.  */
+        return !term || row_matches(data, term, hidden);
     });
 }
 

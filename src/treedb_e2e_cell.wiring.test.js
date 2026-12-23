@@ -6,7 +6,8 @@
  *      has no key. Its table says that there is a value and never shows
  *      the stored text; the column has no header filter, no sort and no
  *      inline editor; and its form does not have the field, so nothing
- *      typed there goes to the server in clear.
+ *      typed there goes to the server in clear. The CSV of the table holds
+ *      the mask too, and the search box does not look at the stored text.
  *
  *      A value is bound to the id of its node, so a copied row takes it
  *      along only when the copy keeps the id.
@@ -47,7 +48,12 @@ vi.mock("tabulator-tables", () => {
                 }
             });
         }
-        on() {
+        on(event, fn) {
+            this.handlers = this.handlers || {};
+            this.handlers[event] = fn;
+        }
+        setFilter(fn) {
+            this.filter = fn;
         }
         off() {
         }
@@ -118,8 +124,38 @@ describe("an e2e column of a treedb topic's table", () => {
         expect(secret.headerSort).toBe(false);
         expect(secret.headerFilter).toBeUndefined();
         expect(secret.editor).toBeUndefined();
+        /*  What Tabulator writes in a download  */
+        expect(secret.accessorDownload(VALUE)).toBe(shown);
+        expect(secret.accessorDownload("")).toBe("");
+        expect(secret.accessorDownload(null)).toBe("");
+        expect(title.accessorDownload).toBeUndefined();
         /*  The plain column beside it is as always  */
         expect(title.headerFilter).toBeDefined();
+        expect(logged.filter((l) => l.level === "error")).toEqual([]);
+    });
+});
+
+describe("the search box", () => {
+    test("finds nothing in the stored text of an e2e column", () => {
+        const view = gobj_create_service("e2e_search_view", "C_YUI_TREEDB_TOPIC_WITH_FORM", {
+            treedb_name: "treedb_test",
+            topic_name: "notes",
+            desc: {id: "notes", pkey: "id", cols: [
+                {id: "id", header: "Id", type: "string", flag: ["persistent", "required"]},
+                {id: "title", header: "Title", type: "string", flag: ["persistent", "writable"]},
+                {id: "secret", header: "Private notes", type: "string",
+                 flag: ["persistent", "writable", "e2e"]}
+            ]}
+        }, yuno);
+        gobj_start(view);
+        const table = tables[tables.length - 1];
+        table.handlers.tableBuilt();
+        const row = {id: "1", title: "one", secret: "e2e:1:a1b2c3d4:AAAAAAAAAAAAAAAA:QUJD"};
+
+        gobj_send_event(view, "EV_SEARCH", {text: "QUJ"}, view);
+        expect(table.filter(row)).toBe(false);
+        gobj_send_event(view, "EV_SEARCH", {text: "ONE"}, view);
+        expect(table.filter(row)).toBe(true);
         expect(logged.filter((l) => l.level === "error")).toEqual([]);
     });
 });

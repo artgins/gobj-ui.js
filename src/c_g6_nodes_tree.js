@@ -115,6 +115,7 @@ import {
 } from "./lib_graph.js";
 
 import {node_label} from "./treedb_node_label.js";
+import {e2e_columns, e2e_mask} from "./treedb_e2e.js";
 import {delete_impact} from "./delete_impact.js";
 import {
     yui_graph_center_on,
@@ -7999,11 +8000,15 @@ function show_node_detail_popover(gobj, node_id)
     popover.appendChild(head);
 
     let n_rows = 0;
+    let hidden = e2e_columns(nd.data.desc.cols);
     for(let key of Object.keys(record)) {
         if(key.indexOf('__') === 0) {   // skip internal metadata
             continue;
         }
         let v = record[key];
+        if(hidden.indexOf(key) >= 0) {
+            v = e2e_mask(v);
+        }
         let vs;
         if(v === null || v === undefined) {
             vs = '';
