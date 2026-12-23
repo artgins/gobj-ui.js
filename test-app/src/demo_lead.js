@@ -9,23 +9,19 @@
  *      is actually demonstrating below the fold — the reader scrolls
  *      past an explanation to reach what it explains.
  *
- *      So: shown inline from tablet up, and behind an ⓘ button on
- *      mobile.  The BUTTON carries the i18n KEY, not the translated
- *      text, so the dialog it opens translates at open time and follows
- *      a language change like everything else.
- *
- *      There is no click handler here on purpose.  The affordance is
- *      app chrome, not a per-chapter behaviour: ONE owner (C_DEMO)
- *      delegates the click and opens the dialog, so ten wrappers stay
- *      free of an event, an action and a state apiece.
+ *      So: shown inline from tablet up, and behind the (i) of
+ *      gobj-ui (yui_help_spec) on mobile: the browser's own popover,
+ *      with nothing for the chapters or C_DEMO to handle.
  *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
 
-/*  Delegated by C_DEMO; the key(s) travel in a data- attribute because a
- *  kw must be plain JSON and a DOM node is not. */
-export const LEAD_INFO_CLASS = "DEMO_LEAD_INFO";
+import {yui_help_spec} from "@yuneta/gobj-ui/src/yui_help.js";
+
+
+/*  One popover per lead built: its id is unique in the page  */
+let leads_built = 0;
 
 /************************************************************
  *  createElement2 descriptors for a chapter's lead.
@@ -49,26 +45,10 @@ export function lead_block(lead, extra_class)
         i18n: k
     }, k])];
 
-    let button = ["button", {
-        class: `button is-small is-ghost ${LEAD_INFO_CLASS} is-hidden-tablet`,
-        "data-lead": keys.join(""),
-        title: "what is this chapter about",
-        "data-i18n-title": "what is this chapter about",
-        "aria-label": "what is this chapter about",
-        "data-i18n-aria-label": "what is this chapter about"
-    }, [
-        ["span", {class: "icon"}, ["i", {class: "yi-circle-info", "aria-hidden": "true"}]],
-        ["span", {i18n: "about this chapter"}, "about this chapter"]
+    let help = ["div", {class: "is-hidden-tablet"}, [
+        yui_help_spec("DEMO_LEAD_INFO", `demo-lead-${++leads_built}`,
+            /* i18n: data */ keys, "what is this chapter about")
     ]];
 
-    return [paragraph, button];
-}
-
-/************************************************************
- *  The keys a clicked ⓘ button carries, in order.
- ************************************************************/
-export function lead_keys_of($button)
-{
-    let raw = $button ? ($button.getAttribute("data-lead") || "") : "";
-    return raw.split("").filter((k) => k.length > 0);
+    return [paragraph, help];
 }

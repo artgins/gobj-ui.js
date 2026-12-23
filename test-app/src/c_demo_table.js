@@ -1,11 +1,11 @@
 /***********************************************************************
  *          c_demo_table.js
  *
- *      C_DEMO_TABLE — a data-table view for the layouts demo. Mounts a
- *      real Tabulator with static rows, mirroring how the yunos build
- *      tables (a Tabulator instance owned by a view gobj, e.g.
- *      gui_agent's C_NODES). Shows sortable columns, a couple of
- *      formatters and row selection — no backend, the data is inline.
+ *      C_DEMO_TABLE — a table of a view, made with yui_table_create():
+ *      a filter on every column, the paginator, tags that filter their
+ *      column, a summary whose chips filter the table, and the record
+ *      of a row in a window. "refresh" gives it new rows, and its place
+ *      stays. No backend: the rows are made here.
  *
  *      Tabulator must be created in mt_start (not mt_create): the shell
  *      appends the view's $container to the stage and only then calls
@@ -21,7 +21,7 @@ import {
     gobj_read_attr, gobj_read_pointer_attr, gobj_write_attr,
     gobj_subscribe_event,
     gobj_unsubscribe_event,
-    gobj_name,
+    gobj_send_event,
     createElement2,
     refresh_language,
 } from "@yuneta/gobj-js";
@@ -31,10 +31,11 @@ import {lead_block} from "./demo_lead.js";
 import {t} from "i18next";
 
 import {yui_shell_of} from "@yuneta/gobj-ui/src/c_yui_shell.js";
-import {yui_tabulator_lang, yui_tabulator_relocalize}
-    from "@yuneta/gobj-ui/src/yui_tabulator_i18n.js";
+import {yui_table_create, yui_table_set_data, yui_table_language_changed, yui_table_destroy,
+    yui_summary_chip, yui_summary_refresh} from "@yuneta/gobj-ui/src/yui_table.js";
+import {yui_text_filter} from "@yuneta/gobj-ui/src/yui_table_standard.js";
+import {text_node} from "@yuneta/gobj-ui/src/yui_text.js";
 
-import {TabulatorFull as Tabulator} from "tabulator-tables";
 import "tabulator-tables/dist/css/tabulator.min.css";
 import "tabulator-tables/dist/css/tabulator_bulma.css";
 import "@yuneta/gobj-ui/src/tabulator.css";   // shared theme fixes (dark, active row)
@@ -45,17 +46,19 @@ import "@yuneta/gobj-ui/src/tabulator.css";   // shared theme fixes (dark, activ
  ***************************************************************/
 const GCLASS_NAME = "C_DEMO_TABLE";
 
-let __instance_counter__ = 0;
-
 /*  Inline sample data — pretend these are managed yunos on a node. */
-const SAMPLE_ROWS = [
-    {id: 1, role: "mqtt_broker",   name: "broker^main",    version: "7.7.2", cpu: 3,  status: "running"},
-    {id: 2, role: "yuno_agent",    name: "agent^local",    version: "7.7.2", cpu: 1,  status: "running"},
-    {id: 3, role: "emailsender",   name: "email^out",      version: "7.6.7", cpu: 0,  status: "stopped"},
-    {id: 4, role: "treedb",        name: "treedb^graph",   version: "7.7.2", cpu: 2,  status: "running"},
-    {id: 5, role: "prot_http_sr",  name: "http^public",    version: "7.7.1", cpu: 5,  status: "running"},
-    {id: 6, role: "logcenter",     name: "logs^central",   version: "7.5.13", cpu: 0, status: "paused"},
+const SAMPLE_YUNOS = [
+    {role: "mqtt_broker",   name: "broker^main",    version: "7.7.2",  status: "running"},
+    {role: "yuno_agent",    name: "agent^local",    version: "7.7.2",  status: "running"},
+    {role: "emailsender",   name: "email^out",      version: "7.6.7",  status: "stopped"},
+    {role: "treedb",        name: "treedb^graph",   version: "7.7.2",  status: "running"},
+    {role: "prot_http_sr",  name: "http^public",    version: "7.7.1",  status: "running"},
+    {role: "logcenter",     name: "logs^central",   version: "7.5.13", status: "paused"},
 ];
+const SAMPLE_COUNT = 90;
+
+/*  The states: their name (an i18n key) and their color  */
+const STATUS_COLORS = {running: "is-success", stopped: "is-danger", paused: "is-warning"};
 
 
 /***************************************************************
@@ -71,8 +74,8 @@ SDATA_END()
 ];
 
 let PRIVATE_DATA = {
-    table_id:  "",
     tabulator: null,
+    rows:      [],
 };
 
 let __gclass__ = null;
@@ -92,8 +95,6 @@ let __gclass__ = null;
  ***************************************************************/
 function mt_create(gobj)
 {
-    let priv = gobj.priv;
-
     /*
      *  CHILD subscription model
      */
@@ -103,7 +104,6 @@ function mt_create(gobj)
     }
     gobj_subscribe_event(gobj, null, {}, subscriber);
 
-    priv.table_id = "demo_table_" + (++__instance_counter__);
     build_ui(gobj);
 }
 
@@ -114,22 +114,18 @@ function mt_start(gobj)
 {
     let priv = gobj.priv;
 
-    let table = new Tabulator("#" + priv.table_id, {
-        layout:         "fitColumns",
-        height:         "100%",
-        placeholder:    t("no rows"),
-        selectableRows: 1,
-        columnDefaults: {headerHozAlign: "left", resizable: false},
-        initialSort:    [{column: "id", dir: "asc"}],
-        columns:        make_columns(),
-        /*  What Tabulator draws for ITSELF -- the paginator, the loading
-         *  and error text, the header-filter placeholder -- speaks no
-         *  language until it is given one, and this demo is where a
-         *  consumer copies the recipe from.  */
-        ...yui_tabulator_lang(t),
+    let $c = gobj_read_attr(gobj, "$container");
+    priv.rows = sample_rows();
+    priv.tabulator = yui_table_create($c.querySelector(".DEMO_TABLE_EL"), {
+        columns:    make_columns,
+        data:       priv.rows,
+        persist_id: "demo_yunos",
+        row_class:  "DEMO_TABLE_ROW",
+        $summary:   $c.querySelector(".DEMO_TABLE_SUMMARY"),
+        record:     {gobj: gobj, logical_class: "DEMO_YUNO_RECORD", title_of: (row) => row.name},
+        settings:   {initialSort: [{column: "id", dir: "asc"}]},
     });
-    table.on("tableBuilt", () => table.setData(SAMPLE_ROWS));
-    priv.tabulator = table;
+    draw_summary(gobj);
 
     /*  A widget's own chrome carries no key an attribute could reach, so
      *  it does not follow refresh_language(): the view re-renders it on
@@ -151,10 +147,7 @@ function mt_stop(gobj)
     if(shell) {
         gobj_unsubscribe_event(shell, "EV_LANGUAGE_CHANGED", {}, gobj);
     }
-    if(priv.tabulator) {
-        priv.tabulator.destroy();
-        priv.tabulator = null;
-    }
+    priv.tabulator = yui_table_destroy(priv.tabulator);
 }
 
 /***************************************************************
@@ -180,52 +173,89 @@ function mt_destroy(gobj)
 
 
 /***************************************************************
- *  The columns, built EVERY time they are needed.
- *
- *  A `title` decided when the definitions are built is frozen there:
- *  the language action re-runs `setColumns()` over the SAME objects, so
- *  the header would keep the words it was born with. A `titleFormatter`
- *  runs again.
+ *  The rows of now: the cpu of each yuno changes
+ ***************************************************************/
+function sample_rows()
+{
+    let rows = [];
+    for(let i = 0; i < SAMPLE_COUNT; i++) {
+        let yuno = SAMPLE_YUNOS[i % SAMPLE_YUNOS.length];
+        rows.push({
+            ...yuno,
+            id:   i + 1,
+            name: `${yuno.name}-${i + 1}`,
+            cpu:  yuno.status === "running" ? Math.floor(Math.random() * 100) : 0
+        });
+    }
+    return rows;
+}
+
+/***************************************************************
+ *  The columns, given again in each language
  ***************************************************************/
 function make_columns()
 {
     return [
-        {field: "id",      width: 60,   hozAlign: "right",
-            titleFormatter: () => t("#")},
-        {field: "role",    minWidth: 140, titleFormatter: () => t("role")},
-        {field: "name",    minWidth: 150, titleFormatter: () => t("name")},
-        {field: "version", width: 110,  titleFormatter: () => t("version")},
-        {field: "cpu",     width: 90,   hozAlign: "right",
-            titleFormatter: () => t("cpu"),
-            formatter: cell => `${cell.getValue()} %`},
-        {field: "status",  width: 130,  titleFormatter: () => t("status"),
-            formatter: status_formatter},
+        {field: "id",      width: 90,   hozAlign: "right", sorter: "number", title: t("#")},
+        {field: "role",    minWidth: 150, title: t("role")},
+        {field: "name",    minWidth: 170, title: t("name")},
+        {field: "version", minWidth: 150, title: t("version"),
+            formatter: (cell) => createElement2(["span", {class: "tag"}, text_node(cell.getValue())])},
+        {field: "cpu",     minWidth: 150, hozAlign: "right", sorter: "number", title: t("cpu"),
+            formatter: (cell) => createElement2(["span", {}, `${cell.getValue()} %`])},
+        {field: "status",  minWidth: 150, title: t("status"), formatter: status_formatter,
+            headerFilterFunc: yui_text_filter((row) => t(/* i18n: data */ row.status))},
     ];
 }
 
 /***************************************************************
- *  The language changed: the table's own chrome and its headers.
+ *  A colored tag for each status
+ ***************************************************************/
+function status_formatter(cell)
+{
+    let status = cell.getValue();
+    return createElement2(
+        ["span", {class: `tag ${STATUS_COLORS[status]} is-light`}, t(/* i18n: data */ status)]);
+}
+
+/***************************************************************
+ *  How many yunos in each status: each chip shows its rows
+ ***************************************************************/
+function draw_summary(gobj)
+{
+    let priv = gobj.priv;
+    let $summary = gobj_read_attr(gobj, "$container").querySelector(".DEMO_TABLE_SUMMARY");
+
+    $summary.replaceChildren(...Object.keys(STATUS_COLORS).map((status) => {
+        let count = priv.rows.filter((row) => row.status === status).length;
+        let text = `${count} ${t(/* i18n: data */ status)}`;
+        return createElement2(yui_summary_chip(`tag ${STATUS_COLORS[status]} is-light`,
+            {status: t(/* i18n: data */ status)}, text, text));
+    }));
+    yui_summary_refresh(priv.tabulator);
+}
+
+/***************************************************************
+ *  The language changed: the table, and the summary
  ***************************************************************/
 function ac_language_changed(gobj, event, kw, src)
 {
-    let priv = gobj.priv;
-
-    if(priv.tabulator) {
-        yui_tabulator_relocalize(priv.tabulator, t);
-        priv.tabulator.setColumns(make_columns());
-    }
+    yui_table_language_changed(gobj.priv.tabulator);
+    draw_summary(gobj);
     return 0;
 }
 
 /***************************************************************
- *  A coloured Bulma tag per status.
+ *  New rows: the page, the filters and the scroll stay
  ***************************************************************/
-function status_formatter(cell)
+function ac_refresh(gobj, event, kw, src)
 {
-    let v = String(cell.getValue() || "");
-    let cls = v === "running" ? "is-success"
-        : (v === "stopped" ? "is-danger" : "is-warning");
-    return `<span class="tag ${cls} is-light">${v}</span>`;
+    let priv = gobj.priv;
+
+    priv.rows = sample_rows();
+    yui_table_set_data(priv.tabulator, priv.rows);
+    draw_summary(gobj);
+    return 0;
 }
 
 /***************************************************************
@@ -233,7 +263,6 @@ function status_formatter(cell)
  ***************************************************************/
 function build_ui(gobj)
 {
-    let priv  = gobj.priv;
     let title = gobj_read_attr(gobj, "title") || "Table";
     let lead  = gobj_read_attr(gobj, "lead")  || "";
 
@@ -247,15 +276,26 @@ function build_ui(gobj)
     let $c = createElement2(
         ["div", {class: "C_DEMO_TABLE DEMO_CARD view-card"}, [
             ["div", {class: "DEMO_HEAD"}, head],
+            ["div", {class: "DEMO_TABLE_TOOLS buttons mb-2"}, [
+                ["button", {
+                    class: "DEMO_TABLE_REFRESH button",
+                    title: t("refresh"), "data-i18n-title": "refresh",
+                    "aria-label": t("refresh"), "data-i18n-aria-label": "refresh"
+                }, [["i", {class: "yi-arrows-rotate", "aria-hidden": "true"}]], {
+                    click: function(evt) {
+                        evt.stopPropagation();
+                        gobj_send_event(gobj, "EV_REFRESH", {}, gobj);
+                    }
+                }],
+                ["div", {class: "DEMO_TABLE_SUMMARY tags mb-0"}, []]
+            ]],
             ["div", {class: "DEMO_TABLE_HOLDER", style: "flex:1; min-height:0;"},
-                [["div", {id: priv.table_id, class: "DEMO_TABLE_EL"}]]
+                [["div", {class: "DEMO_TABLE_EL"}]]
             ]
         ]]
     );
     gobj_write_attr(gobj, "$container", $c);
 
-    /*  Translate title/lead to the current language. The Tabulator column
-     *  headers are technical terms kept in English. */
     refresh_language($c, t);
 }
 
@@ -294,12 +334,14 @@ function create_gclass(gclass_name)
 
     const states = [
         ["ST_IDLE", [
-            ["EV_LANGUAGE_CHANGED", ac_language_changed, null]
+            ["EV_LANGUAGE_CHANGED", ac_language_changed, null],
+            ["EV_REFRESH",          ac_refresh,          null]
         ]]
     ];
 
     const event_types = [
-        ["EV_LANGUAGE_CHANGED", 0]
+        ["EV_LANGUAGE_CHANGED", 0],
+        ["EV_REFRESH",          0]
     ];
 
     __gclass__ = gclass_create(

@@ -131,6 +131,31 @@ describe("the pkey", () => {
         expect(options.initialSort).toEqual([{column: "id", dir: "asc"}]);
     });
 
+    test("the order of a text pkey is localeCompare's, with no collation set up at each comparison", () => {
+        const {col} = table_of([
+            {id: "id", header: "Package", type: "string", flag: ["persistent", "required"]}
+        ]);
+        const sorter = col("id").sorter;
+        const ids = ["d10", "D2", "", null, "é", "e", "E", "ñu", "nu", "10", 9, "a`b^10", "a`b^9", "ss", "ß"];
+        const order = ids.slice().sort(
+            (a, b) => String(a ?? "").localeCompare(String(b ?? ""), undefined, {numeric: true})
+        );
+        let asked = 0;
+        const localeCompare = String.prototype.localeCompare;
+        String.prototype.localeCompare = function(...args) {
+            asked++;
+            return localeCompare.apply(this, args);
+        };
+        let sorted;
+        try {
+            sorted = ids.slice().sort(sorter);
+        } finally {
+            String.prototype.localeCompare = localeCompare;
+        }
+        expect(sorted).toEqual(order);
+        expect(asked).toBe(0);
+    });
+
     test("a pkey flagged version keeps version_cmp", () => {
         const {col} = table_of([
             {id: "id", header: "Version", type: "string", flag: ["persistent", "required", "version"]}

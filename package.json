@@ -1,14 +1,14 @@
 {
   "name": "@yuneta/gobj-ui",
-  "version": "7.34.8",
+  "version": "7.35.5",
   "license": "MIT",
   "type": "module",
-  "main": "dist/gobj-ui.cjs.js",
+  "main": "dist/gobj-ui.cjs",
   "module": "dist/gobj-ui.es.js",
   "exports": {
     ".": {
       "import": "./dist/gobj-ui.es.js",
-      "require": "./dist/gobj-ui.cjs.js"
+      "require": "./dist/gobj-ui.cjs"
     },
     "./index.js": "./index.js",
     "./vite-plugin-yuneta-html.js": "./vite-plugin-yuneta-html.js",
@@ -18,7 +18,7 @@
   "files": [
     "THIRD-PARTY-NOTICES",
     "dist/gobj-ui.es.js",
-    "dist/gobj-ui.cjs.js",
+    "dist/gobj-ui.cjs",
     "index.js",
     "src/",
     "vite-plugin-yuneta-html.js",
@@ -34,6 +34,7 @@
     "prebuild": "npm run check-markup",
     "pretest": "npm run check-markup",
     "qa-history": "node scripts/qa-history.mjs",
+    "qa-page-checks": "node scripts/qa-page-checks.mjs",
     "qa-cell-editor": "node scripts/qa-cell-editor.mjs",
     "deploy-round": "node scripts/deploy-round.mjs",
     "prepublishOnly": "npm run build"
@@ -47,9 +48,9 @@
   "devDependencies": {
     "@rollup/plugin-terser": "^1.1.0",
     "@vitest/coverage-v8": "^5.1.2",
-    "@yuneta/gobj-js": "^7.34.1",
+    "@yuneta/gobj-js": "^7.34.2",
     "jsdom": "^31.3.0",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
   "peerDependencies": {

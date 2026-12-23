@@ -158,6 +158,7 @@ let PRIVATE_DATA = {
     data: null,             /*  what the chart shows  */
     memo: null,             /*  what the kind worked out of the data  */
     marks: null,            /*  the scene  */
+    not_drawn: "",          /*  why the last scene was not drawn, as it was said  */
     ink: null,              /*  the ink of the scene  */
     w: 0,                   /*  the size of the scene  */
     h: 0,
@@ -500,6 +501,24 @@ function flush(gobj)
 }
 
 /************************************************************
+ *  What cannot be drawn is an ERROR, said ONCE: a chart fed
+ *  row by row is laid out at each frame, and the bad row
+ *  stays in its window. The same cause (its numbers aside: a
+ *  window that slides moves the index of the row) is said
+ *  again only after a scene that was drawn.
+ ************************************************************/
+function say_not_drawn(gobj, msg)
+{
+    let priv = gobj.priv;
+    let cause = msg.replace(/\d+/g, "#");
+
+    if(priv.not_drawn !== cause) {
+        priv.not_drawn = cause;
+        log_error(`${gobj_short_name(gobj)}: ${msg}`);
+    }
+}
+
+/************************************************************
  *  The scene of the data in the box of this moment, with the
  *  ink of this moment, and its paint.
  ************************************************************/
@@ -517,13 +536,13 @@ function render(gobj)
 
     let marks = [];
     let data = priv.data;
+    let not_drawn = "";
     if(!kind) {
-        log_error(`${gobj_short_name(gobj)}: no kind of chart '${kind_name}': ${yui_chart_kind_names().join(", ")}`);
+        not_drawn = `no kind of chart '${kind_name}': ${yui_chart_kind_names().join(", ")}`;
     } else if(!is_empty(data)) {
         let fits = (kind.data === "object")? (typeof data === "object" && !Array.isArray(data)) : Array.isArray(data);
         if(!fits) {
-            log_error(`${gobj_short_name(gobj)}: the data of a '${kind_name}' is ` +
-                `${kind.data === "object"? "an object" : "an array"}`);
+            not_drawn = `the data of a '${kind_name}' is ${kind.data === "object"? "an object" : "an array"}`;
         } else {
             let env = yui_chart_env(priv.ink, i18next.language, options);
             env.memo = priv.memo;
@@ -533,12 +552,17 @@ function render(gobj)
             try {
                 marks = kind.layout(data, options, {w: priv.w, h: priv.h}, env) || [];
             } catch(e) {
-                log_error(`${gobj_short_name(gobj)}: cannot lay out the '${kind_name}': ${e}`);
+                not_drawn = `cannot lay out the '${kind_name}': ${e}`;
                 marks = [];
             }
         }
     }
     priv.marks = marks;
+    if(not_drawn) {
+        say_not_drawn(gobj, not_drawn);
+    } else {
+        priv.not_drawn = "";
+    }
 
     let engine = gobj_read_str_attr(gobj, "engine");
     if(engine !== "svg" && engine !== "canvas") {

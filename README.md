@@ -352,6 +352,17 @@ npm install
 npm run build      # vite -> dist/ (ES/CJS/UMD/IIFE, min + non-min)
 npm test           # vitest (v2/main only; v1 has no test target)
 npm run qa-history # the shell's browser history in REAL Chromium and Firefox
+npm run qa-page-checks # yui_page_checks.js in REAL Chromium and Firefox
+```
+
+The modules of this package import their own `.css` files. If a test of an app
+imports one of them, vitest stops with `Unknown file extension ".css"`. In that
+case, put the package through vite in the `vitest.config.js` of the app:
+
+```js
+export default defineConfig({
+    test: {server: {deps: {inline: [/@yuneta\/gobj-ui/]}}}
+});
 ```
 
 `npm run qa-history` (`scripts/qa-history.mjs`) starts the test-app's vite
@@ -4341,7 +4352,9 @@ uPlot's columns, so a host that sent it the whole history with each new row
 (a monitor: a row per second, the last fifteen minutes) built those columns
 again every second. `EV_APPEND_DATA {rows, drop}` takes `drop` points off the
 front of what the chart holds and adds `rows` at the end, their values put
-through the rule of `EV_LOAD_DATA` (`"on"`/`"off"` are 1/0, `null` is a gap):
+through the rule of `EV_LOAD_DATA` (`"on"`/`"off"` are 1/0, `null` is a gap,
+any other text is 0 and an ERROR, one for each series and not one for each
+value):
 
 ```js
 gobj_send_event(chart, "EV_LOAD_DATA", rows, gobj);         // once: the history
@@ -4637,7 +4650,7 @@ gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{tm: 1766220000, cpu: 41}]}, go
 {kind: "bars"}                  data: [{label: "auth", value: 95, state: "warn"}]
 {kind: "bars", options: {horizontal: true}}
 {kind: "histogram", options: {bins: 24}}
-                                data: [41, 57, 212, 63]       // counted in classes here
+                                data: [41, 57, 212, 63]       // counted in classes here: 10,000 at most
 {kind: "donut", options: {inner: 0.6}}                        // inner: 0 is a pie
                                 data: [{label: "db", value: 480}, {label: "logs", value: 290}]
 {kind: "treemap"}               data: [{label: "db", value: 480}]
@@ -4655,6 +4668,7 @@ gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{tm: 1766220000, cpu: 41}]}, go
                                 data: [{label: "db", spans: [{from: 1766188800, to: 1766219800, state: "ok"},
                                                              {from: 1766219800, to: 1766225800, state: "down"}]}]
 {kind: "calendar"}              data: [{date: "2026-12-20", value: 31}]
+                                // from the first date to the last: 3,700 days at most
 ```
 
 **The kinds of one object:**
@@ -4667,6 +4681,7 @@ gobj_send_event(chart, "EV_APPEND_DATA", {rows: [{tm: 1766220000, cpu: 41}]}, go
 {kind: "bullet"}                data: {label: "Q4", value: 230, target: 252, ranges: [112, 196], max: 280}
 {kind: "heatmap"}               data: {rows: ["node 1"], cols: ["00 h", "06 h"], values: [[0.2, 0.55]]}
                                 // options.thresholds: [{upto: 0.4, state: "info"}, ...]; with none, a ramp
+                                // as many columns as the longest row: 4,000,000 cells at most
 {kind: "radar", options: {max: 100}}
                                 data: {axes: ["cpu", "memory", "disk"], series: [{label: "today", values: [72, 64, 48]}]}
 {kind: "topology"}              data: {nodes: [{id: "api", state: "warn"}], edges: [{from: "gateway", to: "api", state: "ok"}]}
@@ -4698,6 +4713,29 @@ yui_chart_register_kind("thermometer", {
 The `d` of a mark is its datum: what the box beside the pointer shows (`label`,
 and `text` or `rows`) and what `EV_MARK_CLICKED` carries. It is plain json.
 
+**A kind that cannot draw its data throws an `Error` that says why.** The chart
+shows "no data" and writes ONE error in the log. It writes the same cause again
+only after a scene that was drawn. A chart that is fed is laid out at each
+frame, so a bad row in its window does not write an error at each frame. The
+calendar and the heatmap do this over their limits. One date with a digit too
+many gives:
+
+```text
+deploys: cannot lay out the 'calendar': Error: the dates go from 2026-12-20 to
+20226-12-20, 6647414 days: a calendar takes 3700
+```
+
+A kind of an app does it in the same way:
+
+```js
+layout: (data, options, box, env) => {
+    if(!(data.value >= 0)) {
+        throw new Error("the value is not a number from 0 up");
+    }
+    return [{t: "rect", x: 0, y: 0, w: box.w * data.value, h: box.h, fill: env.ink.palette[0]}];
+}
+```
+
 **Speed is part of the contract.** What makes a chart cost its size on the
 screen and not the size of its data:
 
@@ -4710,6 +4748,8 @@ screen and not the size of its data:
 - A scene of up to 400 things is painted as SVG (sharp at any zoom, printable),
   a larger one on a canvas. A chart fed with `EV_APPEND_DATA` is always a canvas.
   The attribute `engine` (`"svg"`, `"canvas"`) forces one.
+- The formatters of the numbers and the moments are made once for each
+  language. They cost more than the layout of a small chart (0.15 ms).
 - Every change asks for a paint, and the paint is done once, in the next frame
   of the browser: twenty `EV_APPEND_DATA` in a frame are one layout. A chart
   out of the screen is not painted until it comes in.
@@ -5271,7 +5311,8 @@ How the principles become rules:
   (principles 1 and 2). See
   [A table](#a-table-a-filter-on-every-column-the-paginator-always-the-toolbar-in-one-row).
 - The explanation of a view is in a popover that an (i) button next to the
-  title opens. It is not on the page at all times (principles 4 and 5).
+  title opens. It is not on the page at all times (principles 4 and 5). See
+  [The help of a view](#the-help-of-a-view-yui_help_spec).
 - A figure that counts something is a control. A click on it shows what it
   counts, for example the list of the devices behind "5 / 8" (principle 5).
 
@@ -5627,6 +5668,267 @@ Why each point:
   between two tabs is a control that the reader must look for again. Also,
   a click can hit the control that is now in its old place. A row of
   controls is the worst place for a move, because the reader acts on it.
+
+### A window of a view: `yui_window_open`
+
+A view opens its detail (a record, a form, a history) in a window that the
+reader can move, resize and maximize. `yui_window_open()` creates that
+`C_YUI_WINDOW` and starts it.
+
+```js
+import {yui_window_open} from "@yuneta/gobj-ui/src/yui_window_open.js";
+
+const $box = createElement2(["div", {}, [
+    ["p", {class: "mb-2", i18n: "history lead"}, t("history lead")],
+    ["div", {class: "HISTORY_TABLE yui-window-fill"}, []]
+]]);
+yui_window_open(gobj, $box, {
+    logical_class: "NODE_HISTORY_WINDOW",
+    title_prefix:  node_name,       // data, never translated
+    title:         "history",       // the key
+    icon:          "yi-list",
+    rows:          rows.length,     // the rows of its table
+    fills:         true
+});
+```
+
+The options are:
+
+| Option | Meaning |
+|---|---|
+| `logical_class` | The logical class of the window. |
+| `name` | The name of its service. The default is the first class of `logical_class`. |
+| `title`, `title_prefix`, `icon` | The title bar. `title` is an i18n key, and `title_prefix` is data. |
+| `width` | In pixels. The default is 1000. |
+| `height` | In pixels. Without it, `rows` gives the height. Without both, it is the height of the content, at most 85% of the screen. |
+| `rows` | The number of rows of its table. The window opens with space for 3 to 12 rows. |
+| `fills` | The element with the class `yui-window-fill` takes the height that the rest leaves, and it scrolls inside. |
+| `many` | `{x, y}`. Several windows of the kind can be open, each with its own `name`. Each one opens a step from the one before. |
+| `modal` | `true` for a form with a text to lose. |
+| `focus` | What takes the focus, as in `C_YUI_WINDOW`. `0` is the first control of a form. |
+| `on_close` | The function to call when the window closes. |
+
+The function returns the window, a gobj that belongs to `gobj`. Send
+`EV_CLOSE_WINDOW` to close it, and `EV_SHOW` to put it in front of the others.
+
+There is one window of a name at a time. When you open a second one, the first
+one closes, and its `on_close` runs before the new one exists. If the first one
+does not close (a subscriber of `EV_WINDOW_TO_CLOSE` keeps it), the function
+shows it and returns `null`.
+
+The browser keeps the position, the size and the maximized state by the name
+of the window. A window of `many` keeps nothing. On a phone, a window is a
+sheet that fills the screen.
+
+`$box` must be complete when you call the function, because the function
+measures it. In a window with `fills`, do not give the table a maximum height.
+
+Two attributes of `C_YUI_WINDOW` do part of this work, and you can use them
+without the function. `natural_height` opens the window as tall as its content.
+`content_size` keeps the height automatic, so the handle changes only the
+width. `remember_maximized` keeps the maximized state.
+
+A question that waits for a yes is not a window: use `yui_shell_confirm_*()`.
+
+### A table of a view: `yui_table_create`
+
+`yui_table_standard.js` makes a table with filters and a paginator.
+`yui_table_create()` puts that table in the element `$host`, and adds the
+behavior that Tabulator does not have:
+
+```js
+import {yui_table_create, yui_table_set_data, yui_table_language_changed,
+    yui_table_destroy} from "@yuneta/gobj-ui/src/yui_table.js";
+
+// In mt_start: priv.$table is an element of the view
+priv.table = yui_table_create(priv.$table, {
+    columns:    make_columns,
+    persist_id: "nodes",
+    row_class:  "NODES_ROW",
+    record:     {gobj: gobj, logical_class: "NODE_RECORD", title_of: (row) => row.name}
+});
+
+// In the action that receives the rows
+yui_table_set_data(priv.table, kw.nodes);
+
+// In the action of EV_LANGUAGE_CHANGED
+yui_table_language_changed(priv.table);
+
+// In mt_stop
+priv.table = yui_table_destroy(priv.table);
+
+function make_columns()
+{
+    return [
+        {field: "name",  title: t("name")},
+        {field: "state", title: t("state"),
+            formatter: (cell) => createElement2(
+                ["span", {class: "tag is-success is-light"}, t(/* i18n: data */ cell.getValue())]),
+            headerFilterFunc: yui_text_filter((row) => t(/* i18n: data */ row.state))}
+    ];
+}
+```
+
+- **New rows keep the place of the reader.** `yui_table_set_data()` replaces the
+  rows. The filters, the page and the scroll stay.
+- **The table takes the size of its box.** It does so in a window that the
+  reader resizes, and in a tab that was hidden. With `max_height`, the table is
+  as tall as its rows, up to that height.
+- **A tag filters its column.** A tag (`.tag`) of a column with a text filter or
+  a yes/no filter is a chip. A press shows only the rows with that value, and
+  the next press shows every row. When the cell shows a translated text, give
+  the column a `yui_text_filter()` that reads the same text.
+- **A row opens its record.** With `record`, a press on a row or the Enter key
+  opens a window with the title and the whole value of each column. With
+  `on_row(data)`, the press calls that function, and the view sends itself an
+  event there. In that case, `row_action` is the i18n key that says what the
+  press does.
+- **A formatter returns an element, not a string.** A tag inside a string is not
+  a chip.
+- **`columns` is a function**, so that the titles can change language. When the
+  language changes, the filter that a chip put follows the text of that chip.
+
+The chips of a summary above the table filter it too. Give the table their
+element as `$summary`. A chip can set several filters. After you draw the chips
+again, call `yui_summary_refresh()`:
+
+```js
+$summary.replaceChildren(createElement2(
+    yui_summary_chip("tag is-danger is-light", {state: t("stopped")}, "3 stopped", "3 stopped")));
+yui_summary_refresh(priv.table);
+```
+
+The content of a cell is one line, cut with an ellipsis. For a column that must
+show all its text, add `cssClass: "yui-cell-wrap"` and `variableHeight: true`.
+
+An app that uses this module needs these keys in its locales: `"show only the
+rows with this value"`, `"show every row again"`, `"open the record of this
+row"`, `"the record"`, `"no rows"`, and the keys of the standard table.
+`validate-locales` names each one that is missing. The Table page of the demo
+(`test-app/src/c_demo_table.js`) uses all of it.
+
+### The help of a view: `yui_help_spec`
+
+The explanation of a view is in a popover, not on the page at all times. An
+(i) button next to the title opens it.
+
+```js
+import {yui_help_spec} from "@yuneta/gobj-ui/src/yui_help.js";
+
+["div", {class: "yui-title-line"}, [
+    ["h2", {class: "title", i18n: "consumption"}, t("consumption")],
+    yui_help_spec("CONSUMPTION_HELP", "consumption-help", "consumption lead")
+]]
+```
+
+The parameters are:
+
+- `cls`: the logical name. The button gets `CONSUMPTION_HELP_BUTTON` and the
+  popover gets `CONSUMPTION_HELP_TEXT`.
+- `id`: the id of the popover. It must be unique in the page.
+- `texts`: the i18n key of the text, or a list with one item for each
+  paragraph.
+- `title_key`: the i18n key of the name of the button. The default is
+  `"how this view works"`. Add that key to the locales of the app.
+
+An item of the list is a key or an object. With `tag`, the item is a line of a
+legend: a sample tag, then its text.
+
+```js
+yui_help_spec("NODES_HELP", "nodes-help", [
+    "nodes lead",
+    {key: "nodes limits", cls: "NODES_LIMITS"},
+    {key: "the node answers", tag: yui_tint("success"), tag_key: "connected"}
+], "what the colors say")
+```
+
+`validate-locales` reads the keys that the call contains. Keys from a variable
+need the usual marker (`/* i18n: X_I18N_KEYS */`).
+
+The popover is the one of the browser (the Popover API). The browser closes it
+with Escape or with a press outside it. The module puts it below the button,
+or above the button when there is no space below. It always stays inside the
+screen, and a long text scrolls. The listeners are in the spec, so the app has
+nothing to connect after `createElement2()`.
+
+An Escape that closes a popover does not also close the window or the dialog
+that contains it (`escape_is_taken()`).
+
+For a popover that is not a help, for example a list of chips, use
+`yui_popover_events()`. It gives the listeners that place the popover next to
+the button that opens it, wherever that button is in the page.
+
+```js
+["button", {popovertarget: "node-realms", class: "button", title: t("realms"),
+            "data-i18n-title": "realms", "aria-label": t("realms"),
+            "data-i18n-aria-label": "realms", i18n: "realms"}, t("realms")],
+["div", {id: "node-realms", popover: "auto", class: "NODE_REALMS yui-help-popover"},
+    chips, yui_popover_events()]
+```
+
+The class `yui-title-line` keeps a title and its (i) in one line. A long title
+wraps its own text.
+
+Do not put the text of a question about a dangerous action in the (i). The
+text is part of the warning, so it stays in the question.
+
+### Soft colors: `is-light` in the dark theme
+
+Bulma draws `is-<color> is-light` with a pale background in the two themes. On
+a dark page, that background had a contrast of up to 16:1 with the card, more
+than the text next to it. Since 7.35.0, `c_yui_shell.css` draws it in the dark
+theme as 20% of the color over the page, with the text in the color.
+
+- The rule applies to `.tag`, `.button` and `.notification` with the colors
+  `primary`, `link`, `info`, `success`, `warning` and `danger`.
+- The light theme keeps the colors of Bulma.
+- A solid color (`is-link` without `is-light`) does not change. It is the
+  color of a filter that is on.
+- The background is opaque, because a toast is drawn over other text.
+- The contrast of the text is 6.1:1 or more, in Chromium and in Firefox.
+
+An app has nothing to do. Remove the rules of the app that made these colors
+darker. To keep one, write a selector with one class more:
+
+```css
+.NODE_CARD .tag.is-info.is-light {
+    background-color: var(--bulma-info-dark);
+}
+```
+
+### What the eye sees: the checks of `yui_page_checks.js`
+
+A unit test does not see a text that nobody can read, because jsdom computes no
+color. The tests of an app that drive its page in a real browser can use these
+checks. `page` is a page of Playwright:
+
+```js
+import {yui_low_contrast, yui_low_border, yui_loud_buttons, yui_loud_tints,
+    yui_window_misfits} from "@yuneta/gobj-ui/src/yui_page_checks.js";
+
+expect(await yui_low_contrast(page, ".NODES_CARD")).toEqual([]);
+expect(await yui_low_border(page, ".NODES_COMMENT", "Left")).toEqual([]);
+expect(await yui_loud_buttons(page, ".NODES_TOOLBAR button")).toEqual([]);
+expect(await yui_loud_tints(page, ".NODES_CARD .tag.is-light", 3)).toEqual([]);
+expect(await yui_window_misfits(page, ".NODE_HISTORY_WINDOW")).toEqual([]);
+```
+
+| Check | A fault is |
+|---|---|
+| `yui_low_contrast` | A text under the contrast of WCAG 2: 4.5, or 3 for a large text. A disabled control is exempt. |
+| `yui_low_border` | A border under 3. The side is `"Top"` by default. |
+| `yui_loud_buttons` | A button that stands out from its background more than 1.5 (the third parameter), or an icon under 3. |
+| `yui_loud_tints` | A soft color that stands out from its background more than 2. The third parameter is how many there must be. |
+| `yui_window_misfits` | A `C_YUI_WINDOW` out of the screen, without its controls, or with content that does not fit. It measures the window as it is, and at 520 x 400 px. |
+
+- Each check returns one line for each fault, for example `dark: span.tag
+  "stopped": 2.1 < 4.5 (rgb(179,179,179) on rgb(255,255,255))`.
+- The checks of color measure the light and the dark theme. They put back the
+  theme of before.
+- A selector that finds nothing is a fault, because a check of nothing always
+  passes.
+- The checks do not read an image or a gradient behind a text, or the value of
+  an input.
 
 ### `index.html`: title, metadata and the Content-Security-Policy
 

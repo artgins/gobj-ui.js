@@ -51,7 +51,7 @@ export default defineConfig({
                     name: "libYui",
                     format: "cjs",
                     dir: "dist",
-                    entryFileNames: "gobj-ui.cjs.js",
+                    entryFileNames: "gobj-ui.cjs",
                 },
                 // Non-minified IIFE Module
                 {
@@ -101,7 +101,7 @@ export default defineConfig({
                     name: "libYui",
                     format: "cjs",
                     dir: "dist",
-                    entryFileNames: "gobj-ui.cjs.min.js",
+                    entryFileNames: "gobj-ui.min.cjs",
                     plugins: [terser()]
                 },
                 // Minified IIFE Module

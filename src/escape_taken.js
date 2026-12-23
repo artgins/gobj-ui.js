@@ -20,7 +20,11 @@
  *        - it was typed in a text editor (a textarea, a
  *          contenteditable): what is being written there is not lost
  *          to a key that also means "stop" inside the editor. The
- *          overlay is one Tab away.
+ *          overlay is one Tab away;
+ *        - a popover of the browser is open (the help of a view, see
+ *          yui_help.js): the browser closes it with this key, after the
+ *          handlers. Without this the window it was opened in closed
+ *          with it.
  *
  *      Pure module: an event in, a boolean out.
  *
@@ -28,6 +32,25 @@
  *          All Rights Reserved.
  ***********************************************************************/
 
+
+/***************************************************************
+ *  Is there an open popover that the browser closes with Escape?
+ *  (A `manual` one is not: the browser leaves it to its owner.)
+ ***************************************************************/
+function popover_is_open(target)
+{
+    let doc = (target && target.ownerDocument) ||
+        (typeof document !== "undefined" ? document : null);
+    if(!doc || typeof doc.querySelector !== "function") {
+        return false;
+    }
+    try {
+        return !!doc.querySelector('[popover="auto"]:popover-open, [popover=""]:popover-open');
+    } catch(e) {
+        /*  A browser with no popovers does not know the selector: none is open  */
+        return false;
+    }
+}
 
 /***************************************************************
  *  True when the Escape `evt` belongs to what it was typed in,
@@ -42,6 +65,9 @@ export function escape_is_taken(evt)
         return true;
     }
     let target = evt.target;
+    if(popover_is_open(target)) {
+        return true;
+    }
     if(!target || target.nodeType !== 1) {
         return false;
     }

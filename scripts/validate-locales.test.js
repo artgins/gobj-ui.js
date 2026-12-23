@@ -323,6 +323,23 @@ describe("validate-locales", () => {
         expect(r.out).not.toContain(`"variable_key"`);
     });
 
+    test("the title of a window is a key: C_YUI_WINDOW's, and the one of yui_window_open()", () => {
+        let r = run({...BOTH({}), "src/main.js": [
+            `import {yui_window_open} from "@yuneta/gobj-ui/src/yui_window_open.js";`,
+            `gobj_create_service("w", "C_YUI_WINDOW", {title_prefix: "data one", title: "window key"}, gobj);`,
+            `gobj_create_service("p", "C_OTHER", {title: "not a window"}, gobj);`,
+            `gobj_create_service("v", "C_YUI_WINDOW", {title: some_name}, gobj);`,
+            `yui_window_open(gobj, $box, {name: "n", title_prefix: "data two", title: "opened key"});`,
+        ].join("\n")});
+        expect(r.status).toBe(1);
+        expect(r.out).toContain(`defined in NO locale: "window key"`);
+        expect(r.out).toContain(`defined in NO locale: "opened key"`);
+        expect(r.out).not.toMatch(/data one|data two|not a window|some_name/);
+        r = run({...BOTH({"window key": "clave"}), "src/main.js":
+            `gobj_create_service("w", "C_YUI_WINDOW", {title: t("window key")}, gobj);`});
+        expect(r.status, "a translated title never changes language").toBe(1);
+    });
+
     test("a key a mounted module hands to its own helper is asked for (expand loaded)", () => {
         let app = (dict) => ({...BOTH(dict),
             "src/main.js": `import {register_c_yui_json} from "@yuneta/gobj-ui/src/c_yui_json.js";`});
@@ -698,6 +715,31 @@ describe("validate-locales", () => {
         expect(not_dom.out).toMatch(/main\.js:3: yui_shell_show_error\(\) \[1\] is given createElement2\("a key\?"\)/);
         expect(not_dom.out).toMatch(/main\.js:4: yui_shell_show_error\(\) \[1\] is given \$box/);
         expect(not_dom.out).toMatch(/main\.js:7: yui_shell_show_error\(\) \[1\] is given \$mixed/);
+    });
+
+    test("a list that takes a key or an object with keys: the object is read by its properties", () => {
+        let main = (list) => [
+            `import {yui_help_spec} from "@yuneta/gobj-ui/src/yui_help.js";`,
+            `const LIMITS = {key: "limits", cls: "LIMITS"};`,
+            `export let f = (it) => yui_help_spec("H", "h", [${list}], "name");`
+        ].join("\n");
+        let keys = {"lead": "Lead", "limits": "Limits", "it runs": "It runs", "running": "Running",
+                    "name": "Name", "how this view works": "How"};
+        let good = `"lead", LIMITS, {key: "it runs", tag: "is-success", tag_key: "running"}`;
+        let r = run({...BOTH(keys), "src/main.js": main(good)});
+        expect(r.out).not.toContain("cannot follow");
+        expect(r.status).toBe(0);
+        /*  each key of an object is asked for  */
+        for(let k of ["limits", "it runs", "running"]) {
+            let without = {...keys};
+            delete without[k];
+            let m = run({...BOTH(without), "src/main.js": main(good)});
+            expect(m.status).toBe(1);
+            expect(m.out).toContain(k);
+        }
+        /*  a typo, and a key it cannot read, still fail  */
+        expect(run({...BOTH(keys), "src/main.js": main(`{kye: "lead"}`)}).out).toContain("cannot follow");
+        expect(run({...BOTH(keys), "src/main.js": main(`{key: it.x}`)}).out).toContain("[2[].key] is given it.x");
     });
 
     test("a data marker on what the reader follows to keys FAILS", () => {

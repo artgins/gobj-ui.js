@@ -7,7 +7,7 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased (the column flag `e2e`)
 
-It is not in 7.35.3: it goes in the first version after it.
+It is not in 7.35.5: it goes in the first version after it.
 
 - The schema editor knows the column flag `e2e` (an SDK after 7.35.0): a value
   that the client encrypts with the key of the end user and the server cannot
@@ -28,6 +28,109 @@ It is not in 7.35.3: it goes in the first version after it.
   create goes without the value and the server refuses it. The README says
   it (*A column of the end user: the flag `e2e`*). Test:
   `treedb_e2e_cell.wiring.test.js`.
+
+## 7.35.5 (2026-12-23)
+
+- New: `src/yui_page_checks.js`, checks for the tests of an app that drive its
+  page in a real browser. They find the texts that do not read, the borders that
+  do not show, the buttons and the soft colors that shine, and what does not fit
+  in a window. The checks of color measure the light and the dark theme. See the
+  README ("What the eye sees").
+
+## 7.35.4 (2026-12-23)
+
+- New: `yui_table_create()` (`src/yui_table.js`), a whole table of a view on the
+  standard table. New rows keep the filters, the page and the scroll. The table
+  takes the size of its box, also in a window that the reader resizes and in a
+  tab that was hidden. A tag filters its column, and a row opens its record in a
+  window. See the README ("A table of a view").
+- New: `yui_summary_chip()`, a chip of a summary that filters the table below it.
+- The README says how to test an app that imports modules of this package with
+  vitest.
+
+## 7.35.3 (2026-12-23)
+
+- New: `yui_window_open()` (`src/yui_window_open.js`) opens a box of the app in
+  a `C_YUI_WINDOW` with the norms of a window of a view. It opens one window of
+  a name at a time, as tall as its content or as the rows of its table, and
+  where the reader left it. With `fills`, a table or a list takes the height of
+  the window. See the README ("A window of a view").
+- New attributes of `C_YUI_WINDOW`, both off by default. `natural_height` opens
+  the window as tall as its content, and the handle can then change that
+  height. `remember_maximized` keeps whether the reader left the window
+  maximized.
+- A maximized window does not move by its title bar or by its handle. Up to
+  7.35.2 a drag saved the size of the screen as the size of the window.
+- A window that opens maximized on a phone goes back to its own size when the
+  screen grows. Up to 7.35.2 it went back to the size of the phone.
+- **`validate-locales` reads the `title` of a `C_YUI_WINDOW` as an i18n key**,
+  when the call that creates the window contains it. An app with a title that is
+  not in its locales, or with `title: t("...")`, now fails its build. For a
+  title that is data, use `title_prefix`.
+
+## 7.35.2 (2026-12-23)
+
+- **`validate-locales` accepts the paragraphs `{key, cls}` and the lines of a
+  legend of `yui_help_spec()`.** In 7.35.0 and 7.35.1 it refused the example of
+  the README ("which the reader cannot follow"), and the build of the app
+  stopped. An app that put `/* i18n: data */` before the list can remove it. An
+  object with none of the properties that the function reads still fails.
+- New: `yui_popover_events()`, the listeners that place a popover of the app next
+  to the button that opens it. See the README ("The help of a view").
+- The guard of the library against an unreadable `is-light` no longer takes
+  `is-dark`, `is-black` and `is-white` as colors that can be soft. `yui_tint()`
+  already refused them. No code of the library had one.
+
+## 7.35.1 (2026-12-23)
+
+- The help of a view (`yui_help_spec()`): the button has the normal size of a
+  button, and the text has the size of the page. In 7.35.0 they were smaller.
+
+## 7.35.0 (2026-12-23)
+
+- New: `yui_help_spec()` (`src/yui_help.js`), the help of a view: an (i) button
+  next to the title, and the text in a popover of the browser. The popover
+  stays inside the screen. It takes one text, several paragraphs, or the lines
+  of a legend. An app that uses it adds the key `"how this view works"` to its
+  locales. The class `yui-title-line` keeps a title and its (i) in one line.
+  See the README ("The help of a view").
+- **The soft colors (`is-<color> is-light`) are dark in the dark theme**, in
+  every tag, button and notification of every app. Up to 7.34.9 they had the
+  pale background of Bulma, with a contrast of up to 16:1 with the card. Now
+  the background is 20% of the color over the page, and the contrast of the
+  text is 6.1:1 or more. The light theme and the solid colors do not change. An
+  app can remove its own rules for this. See the README ("Soft colors").
+- An Escape that closes a popover of the browser does not also close the
+  window or the dialog that contains it.
+- The first two numbers of the version are the ones of the SDK, 7.35.
+
+## 7.34.9 (2026-12-22)
+
+- **`C_YUI_CHART`: a calendar takes 3,700 days at most, and a heatmap
+  4,000,000 cells.** Over the limit the chart shows "no data" and logs why. In
+  7.34.8, one date with a digit too many (`20226-12-20`) made 6.6 million days
+  at each layout.
+- `C_YUI_CHART`: a chart that cannot draw its data logs the cause once. In
+  7.34.8 it wrote an ERROR at each frame while the bad row stayed in the window.
+- `C_YUI_CHART`: a state, a color or an id with the name of a property of every
+  object (`constructor`) is a name like any other. A heatmap row that is not a
+  list is a row with no value.
+- `C_YUI_CHART`: the formatters of numbers and moments are made once for each
+  language. They took 156 us of each layout, and take less than 1 us now.
+- `C_YUI_UPLOT`: a series with texts in place of numbers logs one ERROR with
+  the count. Up to 7.34.8 it logged one for each value.
+- The box beside the pointer of a uPlot chart writes its lines again only when
+  the text changes. A move of the mouse took 118 to 687 us, and takes 10 to
+  45 us now.
+- `C_YUI_CHART`: a histogram takes 10,000 classes (`bins`) at most. Over the
+  limit the chart shows "no data" and logs why.
+- The CommonJS bundle is `dist/gobj-ui.cjs`. The package is `"type": "module"`,
+  so node read `gobj-ui.cjs.js` as an ES module, and a `require()` of the
+  package threw *"exports is not defined in ES module scope"*. The `import` of
+  the package does not change.
+- The tables of a treedb order a text pkey 20 times faster (10,000 ids: 472 ms
+  became 23 ms). They were slow since 7.34.0. The order is the same.
+- Development dependencies: gobj-js 7.34.2 and vite 8.4.5.
 
 ## 7.34.8 (2026-12-20)
 
