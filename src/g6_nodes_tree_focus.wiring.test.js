@@ -383,6 +383,19 @@ describe("the detail popover (reading)", () => {
         expect(popover.querySelector(".g6-detail-topic").textContent).toBe("users");
     });
 
+    test("an e2e column is a mask, never the text the store holds", async () => {
+        const {tree, $container, graph} = await build("reading",
+            {id: "u1", secret: "e2e:1:a1b2c3d4:AAAAAAAAAAAAAAAA:QUJD", other: "", __md_treedb__: {}});
+        graph.nodes.get("n1").data.desc = {topic_name: "users", cols: DESC.cols.concat([
+            {id: "secret", type: "string", flag: ["persistent", "e2e"]},
+            {id: "other", type: "string", flag: ["persistent", "e2e"]},
+        ])};
+        gobj_send_event(tree, "EV_NODE_CLICK", {id: "n1"}, tree);
+        const rows = $container.querySelector(".g6-node-detail").querySelectorAll(".g6-detail-row");
+        expect(rows.map((r) => r.querySelector(".g6-detail-val").textContent))
+            .toEqual(["u1", "\u2022\u2022\u2022\u2022\u2022\u2022", ""]);
+    });
+
     test("a record's fields are rows of TEXT, and then there is no 'no fields'", async () => {
         const {tree, $container} = await build("reading",
             {id: "u1", name: "<b>Ann</b>", tags: ["a"], __md_treedb__: {}});

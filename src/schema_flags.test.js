@@ -41,7 +41,7 @@ describe("the catalogue", () => {
             list this table has to keep up with.  */
         const names = FLAG_CATALOG.map(f => f.name);
         for(const flag of ["persistent", "required", "notnull", "wild", "inherit",
-                           "readable", "writable", "hidden", "stats", "rstats", "pstats",
+                           "readable", "writable", "hidden", "e2e", "stats", "rstats", "pstats",
                            "hook", "fkey", "enum", "template", "uuid", "rowid",
                            "qualified", "password", "email", "url", "time", "now",
                            "date", "color", "image", "tel", "table", "id", "currency",
@@ -118,6 +118,23 @@ describe("toggle_flag", () => {
         expect(toggle_flag(["rowid"], "qualified", true)).toEqual(["qualified"]);
         expect(toggle_flag(["uuid", "persistent"], "rowid", true))
             .toEqual(["persistent", "rowid"]);
+    });
+
+    test("e2e is a text the engine never reads: it excludes what the engine reads", () => {
+        expect(toggle_flag(["persistent", "writable", "enum"], "e2e", true))
+            .toEqual(["persistent", "writable", "e2e"]);
+        expect(toggle_flag(["persistent", "e2e"], "fkey", true))
+            .toEqual(["persistent", "fkey"]);
+        expect(toggle_flag(["e2e"], "time", true)).toEqual(["time"]);
+        expect(toggle_flag(["file", "persistent"], "e2e", true)).toEqual(["persistent", "e2e"]);
+        /*  ...and it keeps what the engine does not read  */
+        expect(toggle_flag(["persistent", "required", "writable"], "e2e", true))
+            .toEqual(["persistent", "required", "writable", "e2e"]);
+    });
+
+    test("e2e is meaningful on a string only", () => {
+        expect(flags_for_type("string").find(f => f.name === "e2e").meaningful).toBe(true);
+        expect(flags_for_type("integer").find(f => f.name === "e2e").meaningful).toBe(false);
     });
 
     test("an absent or rubbish list is a list", () => {

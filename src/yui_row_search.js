@@ -112,14 +112,16 @@ function value_matches(value, term, depth)
 
 /***************************************************************
  *  Is the term anywhere in this row?
+ *  `hidden`: names of columns that are not looked at, because the
+ *  reader does not see their value (an `e2e` column).
  ***************************************************************/
-function row_matches(row, term)
+function row_matches(row, term, hidden)
 {
     if(!row || typeof row !== "object" || !term) {
         return false;
     }
     return Object.entries(row).some(([key, value]) => {
-        if(key.startsWith("_")) {
+        if(key.startsWith("_") || (hidden && hidden.indexOf(key) >= 0)) {
             return false;
         }
         return value_matches(value, term, 0);

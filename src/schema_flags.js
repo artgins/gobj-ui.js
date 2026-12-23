@@ -64,6 +64,8 @@ const FLAG_CATALOG = [
      desc: "may be read back"},
     {name: "hidden", group: "access", types: ANY,
      desc: "left out of listings"},
+    {name: "e2e", group: "access", types: ["string"],
+     desc: "encrypted by the client with the key of the end user; the server cannot read it"},
 
     /*  ---- relation ---- */
     {name: "hook", group: "relation", types: ["dict", "object", "list", "array"],
@@ -135,6 +137,7 @@ export const SCHEMA_FLAGS_I18N_KEYS = [
     "may be changed after the record is created",
     "may be read back",
     "left out of listings",
+    "encrypted by the client with the key of the end user; the server cannot read it",
     "holds the children this record owns; needs a `hook` mapping",
     "holds the reference to a parent; written by the parent's hook",
     "key generated as a counter when none is given",
@@ -166,7 +169,14 @@ export const SCHEMA_FLAGS_I18N_KEYS = [
 
 /*  Flags that decide the SHAPE of the record and cannot both be on the
  *  same column: the treedb writes one half of a link, never both.  */
-const EXCLUSIVE = [["hook", "fkey"], ["rowid", "uuid", "qualified"]];
+const EXCLUSIVE = [
+    ["hook", "fkey"], ["rowid", "uuid", "qualified"],
+    /*  An `e2e` column is a text the engine never reads (col_e2e_fault()
+     *  in tr_treedb.c refuses each of these with it)  */
+    ["e2e", "hook"], ["e2e", "fkey"], ["e2e", "enum"], ["e2e", "template"],
+    ["e2e", "file"],
+    ["e2e", "rowid"], ["e2e", "time"], ["e2e", "now"], ["e2e", "inherit"]
+];
 
 
 /***************************************************************

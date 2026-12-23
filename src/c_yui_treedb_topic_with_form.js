@@ -100,6 +100,7 @@ import {
     yui_svg_icon_element
 } from "./lib_icons.js";
 import {row_matches} from "./yui_row_search.js";
+import {col_is_e2e, e2e_columns, e2e_mask} from "./treedb_e2e.js";
 
 import i18next, {t} from "i18next";
 import {safe_locale} from "./yui_date_text.js";
@@ -1632,10 +1633,21 @@ function create_tabulator(gobj)
         if(max_col_width > 0) {
             colDef.maxInitialWidth = max_col_width;
         }
-        if(with_header_filters) {
+        /*  An `e2e` column holds what the client of its end user
+         *  encrypted, and this view has no key: the cell says that there
+         *  is a value and never shows the stored text, and the column is
+         *  not filtered, sorted nor edited here (the server refuses a
+         *  plain value in it).  */
+        const is_e2e = col_is_e2e(col);
+        if(is_e2e) {
+            colDef.formatter = e2e_cell_formatter;
+            colDef.accessorDownload = e2e_mask;     // the CSV holds what the table shows
+            colDef.headerSort = false;
+        }
+        if(with_header_filters && !is_e2e) {
             apply_header_filter(colDef, field_desc);
         }
-        if(with_inline_edit) {
+        if(with_inline_edit && !is_e2e) {
             inline_editor_for(colDef, col, field_desc);
         }
         if(vertAlign) {
@@ -2246,6 +2258,19 @@ function icon_formatter(cell)
 }
 
 /************************************************************
+ *  Cell of an `e2e` column: a mask when it holds a value, and
+ *  nothing when it does not. Never the stored text.
+ ************************************************************/
+function e2e_cell_formatter(cell)
+{
+    let mask = e2e_mask(cell.getValue());
+    if(!mask) {
+        return "";
+    }
+    return createElement2(["span", {class: "E2E_CELL yui-text-quiet"}, mask]);
+}
+
+/************************************************************
  *  Cell of the drawing of a user icon (`svg` of __icons__): the
  *  icon itself, as the app will draw it. A drawing that cannot
  *  be drawn says why, in plain grey -- the same honest half as
@@ -2490,6 +2515,15 @@ function build_form_template(gobj)
         }
         if(field_desc.type === "hook") {
             continue;   // hooks don't appear in forms
+        }
+        if(col_is_e2e(col)) {
+            /*  Its value is of the end user: this form has no key to
+             *  show it, and a value typed here would go in clear (the
+             *  server refuses it). An update leaves it as it is. A
+             *  create goes without it: when the column is `required`
+             *  the server refuses the create, and the node is made by
+             *  the view of the app, which has the key (README).  */
+            continue;
         }
         template.push(col);
     }
@@ -3420,14 +3454,18 @@ function apply_row_filters(gobj)
         tabulator.clearFilter();
         return;
     }
+    let desc = gobj_read_attr(gobj, "desc");
+    let hidden = e2e_columns(desc ? desc.cols : null);
     tabulator.setFilter(function(data) {
         if(pf && !row_links_to(gobj, data, pf)) {
             return false;
         }
         /*  A treedb row is not flat: an fkey arrives as a list of
          *  objects. `row_matches()` walks into them and reads only the
-         *  `id` of an fkey. See yui_row_search.js.  */
-        return !term || row_matches(data, term);
+         *  `id` of an fkey. See yui_row_search.js.  An `e2e` column
+         *  is a mask in the table: its ciphertext would match a short
+         *  term by chance, in a row that shows no reason.  */
+        return !term || row_matches(data, term, hidden);
     });
 }
 
@@ -3601,6 +3639,17 @@ function transform__form_record_2_treedb_record(gobj, kw, operation)
         row[field_name] = transform__form_value_2_treedb_value(
             gobj, col, value, operation
         );
+    }
+
+    if(operation === "create" && empty_string(row[pkey])) {
+        /*  The store hands out another id, and an `e2e` value is bound to
+         *  the id it was encrypted for: in the new node it would decrypt
+         *  for nobody. The copy goes without it.  */
+        for(let col of desc.cols) {
+            if(col_is_e2e(col)) {
+                delete row[col.id];
+            }
+        }
     }
     return row;
 }
