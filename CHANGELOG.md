@@ -5,7 +5,9 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased
+## 7.42.0 (2026-12-26)
+
+One correction of the tables, with SDK 7.42.0. The library needs nothing new of gobj-js.
 
 - A table of `yui_table_create()` with a column of `variableHeight`: the cells
   of a row that a filter or another page drew for the first time had different
