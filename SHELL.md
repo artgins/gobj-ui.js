@@ -709,12 +709,14 @@ action in progress). Either way the event arrives once per showing.
   itself* is unresolvable shows the loud misconfig placeholder.
 - **Outgoing event**: `EV_ROUTE_CHANGED` (with `route` full path,
   `base` declared route, `subpath` trailing view-owned part, `item`,
-  `parent_item`, `stage`, `menu_id`, `from_history`). Navs consume it to
+  `parent_item`, `stage`, `menu_id`, `from_history`, `back`). Navs consume it to
   mark the active item. Views subscribe to react to subpath changes.
   `from_history` is `true` for a Back, a Forward or a reload: the route
   is a place the user saw, and a view does not redirect it (ROUTING.md §2).
   A redirect from that route (a submenu default, the default route) gives
-  `false`.
+  `false`. `back` is the way back that the navigation declared (ROUTING.md
+  §7), or `null`. The backbar of a `submenu.index` section goes there while it
+  is set, and up to the section when it is not.
 - **Back button closes overlays** (`use_hash` only): a modal
   (`yui_shell_show_modal`), a confirm dialog (`yui_shell_confirm_*`)
   and a floating `C_YUI_WINDOW` (no dock `manager`) register with the
@@ -757,12 +759,13 @@ Published events:
   defaults and routes that ultimately fail. Subscribers are
   optional (the event carries `EVF_NO_WARN_SUBS`).
 - `EV_ROUTE_CHANGED` — `{ route, base, subpath, item, parent_item,
-  stage, menu_id, from_history }`. The
+  stage, menu_id, from_history, back }`. The
   fact event, published after a navigation has fully succeeded:
   the previous view is hidden, the new view is mounted/shown, the
   stage's `active_route` is updated. `from_history` says that the
   route is an entry of the session history that the user came back to
-  (Back, Forward, a reload), ROUTING.md §5.
+  (Back, Forward, a reload), ROUTING.md §5. `back` is the way back that the
+  navigation declared, `{ route, label, text }` or `null`, ROUTING.md §7.
 - `EV_NAV_ITEM_CLOSE` — `{ item_id, route, menu_id, zone }`. The ✕ of a
   closable tab of a child `C_YUI_NAV`, re-published for the app, which
   decides what closing it means.
@@ -946,7 +949,10 @@ Notable attributes: `menu_items`, `zone`, `layout`, `icon_pos`,
 `nav_label` (human-readable label used by the secondary navs as
 their heading and `aria-label`; the shell fills it from the parent
 item's `name`), `badges` (item id → `{badge, badge_tone}` set at
-runtime; it wins over the items' own fields in every rebuild).
+runtime; it wins over the items' own fields in every rebuild), and, for the
+layout `backbar`, `back_route` (where the "←" goes) and `back` (the way back
+that a navigation declared, `{route, label, text}`; while it is set, it wins
+over `back_route` and `nav_label`).
 
 Input events: `EV_SET_ITEMS {items}` (replace the items, rebuild in
 place) and `EV_SET_ITEM_BADGE {item_id, badge, badge_tone}` (one

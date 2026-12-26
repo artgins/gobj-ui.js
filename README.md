@@ -529,7 +529,8 @@ seen*:
   `chrome` when a child is showing — the projection is the strip around it.
 - **Chrome belongs to the node that declares it — so every branch declares its
   own.** A node's `chrome` strip lists *that* node's children, and its backbar
-  goes back to *that* node's route (`back_route = my_route`). A branch that
+  goes back to *that* node's route (see *Where the "←" of a backbar goes*
+  below for the two exceptions). A branch that
   declares no `chrome` therefore contributes no strip, and the only ← the user
   can reach is the nearest ancestor that did declare one. Declaring the pair
   **only at the root** is the mistake this rule exists to name: the whole
@@ -623,6 +624,51 @@ seen*:
   The node posts `EV_OPEN_CHILD` to itself and navigates in that action, so
   the `machine` trace shows the redirect. The option is off by default:
   without it, the route shows the index, as before.
+
+- **Where the "←" of a backbar goes.** It goes UP one level, to the index of
+  the node that draws it. Two things change that (7.42.1+).
+
+  `tail_is_page` is an option of a `link`. It says that what the url holds
+  below the link is a page of its own, one level under it:
+
+  ```json
+  {"id": "map", "label": "map", "tail_is_page": true,
+   "link": {"kind": "records", "gclass": "C_MY_MAP", "kw": {}}}
+  ```
+
+  In a tree at `/store`, the "←" of `#/store/map/north` goes to `#/store/map`
+  and has the name of the link. Without the option, it goes to `#/store` and
+  skips a level. The "←" of `#/store/map` goes to `#/store` in both cases.
+  Do not use the option on a viewer that has a "←" of its own (the topics
+  view, the treedb graph), because the reader then sees two controls for one
+  step. A node without a `link` that declares it is refused with an ERROR.
+
+  `back` is an option of the navigation. Use it for a control that takes the
+  reader from a page to another place of the same section:
+
+  ```js
+  // on the page of the record "north": open the settings of the store
+  yui_shell_navigate(shell, "/store/settings", {
+      back: {route: "/store/map/north", text: "North store"}
+  });
+  ```
+
+  The "←" of the settings then goes to the page of the record, where the
+  Back of the browser goes too. `text` is data, and the "←" shows it as it is.
+  For a name that is an i18n key, use `label` and not `text`, and publish the
+  key in a `<NAME>_I18N_KEYS` list, because `validate-locales` does not read
+  it there. With neither of them, the name is `back`. These rules apply:
+
+  - It belongs to the entry of the browser history that the navigation makes.
+    Back, Forward and a reload (F5) find it again. The reader who comes to the
+    same page by a menu or a link sees the "←" that goes up.
+  - It wins over `tail_is_page`.
+  - With more than one backbar on the screen, it changes the one nearest to
+    the page. The others go up.
+  - The tabs and the breadcrumb do not change.
+  - The navigation must be a push, and the shell must have `use_hash`. If not,
+    or if `back` has no `route`, the shell logs an ERROR and navigates without
+    it.
 
 - **A node hears every event of the navs it projects** (they are its pure
   children). Since `7.25.19` it declares all three, in every state -- a ZONE

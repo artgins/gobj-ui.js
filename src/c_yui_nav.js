@@ -112,6 +112,7 @@ import {text_node} from "./yui_text.js";
 import {css_string} from "./yui_selector.js";
 import {badge_node, badge_tone, paint_badge, name_control_with_badge} from "./yui_badge.js";
 import {yui_toolbar_icon} from "./yui_toolbar_icon.js";
+import {same_nav_back} from "./nav_back.js";
 
 /***************************************************************
  *              Constants
@@ -147,6 +148,7 @@ SDATA(data_type_t.DTP_BOOLEAN,  "show_label",    0,  true,         "Show item la
 SDATA(data_type_t.DTP_STRING,   "level",         0,  "primary",    "primary|secondary"),
 SDATA(data_type_t.DTP_STRING,   "show_on",       0,  "",           "Breakpoint visibility expr (shell show_on syntax); empty = always"),
 SDATA(data_type_t.DTP_STRING,   "back_route",    0,  "",           "backbar layout: route of the section index the ← returns to"),
+SDATA(data_type_t.DTP_JSON,     "back",          0,  null,         "backbar layout: the way back a navigation declared, {route, label, text}: while it is set, the ← goes there and not to back_route"),
 SDATA(data_type_t.DTP_DICT,     "badges",        0,  "{}",         "Item id -> {badge, badge_tone} set at runtime (EV_SET_ITEM_BADGE); wins over the item's own fields"),
 
 SDATA(data_type_t.DTP_POINTER,  "shell",         0,  null,         "C_YUI_SHELL gobj (for navigation calls)"),
@@ -574,36 +576,68 @@ function render_breadcrumb(gobj, items)
     );
 }
 
+/************************************************************
+ *  The "←": up to `back_route`, named by `nav_label`; or the way
+ *  back that a navigation declared (`back`), named by its label (a
+ *  key) or its text (data, drawn as it is).
+ ************************************************************/
 function render_backbar(gobj)
 {
-    let back_route = gobj_read_attr(gobj, "back_route") || "";
-    let label = gobj_read_attr(gobj, "nav_label") || "";
+    let back = gobj_read_attr(gobj, "back");
+    let back_route = (back ? back.route : gobj_read_attr(gobj, "back_route")) || "";
+    let label = (back ? back.label : gobj_read_attr(gobj, "nav_label")) || "";
+    let text = (back && back.text) || "";
 
-    let label_attrs = {class: "yui-nav-label"};
-    if(label) {
-        label_attrs.i18n = label;
+    if(back && !label && !text) {
+        label = "back";
     }
-    /*  Named by the label when the nav has one, else by "back" -- through
-     *  t() and with its key, or it reads the raw key in every language.  */
-    const name_key = label || "back";
+
     let a_attrs = {
         class: "yui-nav-item yui-nav-back",
         href: back_route ? "#" + back_route : "#",
         "data-item-id": "__index__",
-        "data-route": back_route,
-        title: t(name_key),
-        "data-i18n-title": name_key,
-        "aria-label": t(name_key),
-        "data-i18n-aria-label": name_key
+        "data-route": back_route
     };
+    let label_attrs = {class: "yui-nav-label"};
+    if(text) {
+        a_attrs.title = text;
+        a_attrs["aria-label"] = text;
+    } else {
+        /*  Named by the label when the nav has one, else by "back" -- through
+         *  t() and with its key, or it reads the raw key in every language.  */
+        const name_key = label || "back";
+        a_attrs.title = t(name_key);
+        a_attrs["data-i18n-title"] = name_key;
+        a_attrs["aria-label"] = t(name_key);
+        a_attrs["data-i18n-aria-label"] = name_key;
+        if(label) {
+            label_attrs.i18n = label;
+        }
+    }
     return createElement2(
         ["div", {},
             ["a", a_attrs, [
                 icon_span("yi-arrow-left", "icon", null, true),
-                ["span", label_attrs, text_node(label)]
+                /*  Translated here too: a backbar of the shell is drawn
+                 *  again by a route (set_back), with nobody after it to
+                 *  translate what it drew.  */
+                ["span", label_attrs, text_node(text || (label ? t(label) : ""))]
             ]]
         ]
     );
+}
+
+/************************************************************
+ *  The route the shell shows declares another way back, or none:
+ *  the backbar is drawn again when it changes.
+ ************************************************************/
+function set_back(gobj, back)
+{
+    if(same_nav_back(gobj_read_attr(gobj, "back"), back)) {
+        return;
+    }
+    gobj_write_attr(gobj, "back", back);
+    rebuild(gobj);
 }
 
 function render_drawer(gobj, items)
@@ -1121,8 +1155,11 @@ function ac_route_changed(gobj, event, kw, src)
 
     /*  backbar: no per-item highlight.  Its visibility while the index
      *  itself is on stage is the shell's job (the whole secondary zone
-     *  collapses at the index route — tabs and cards never coexist). */
+     *  collapses at the index route — tabs and cards never coexist).
+     *  Where it goes is its own business: up, or the way back that the
+     *  navigation declared.  */
     if(gobj_read_attr(gobj, "layout") === "backbar") {
+        set_back(gobj, kw.back || null);
         return 0;
     }
 

@@ -73,6 +73,11 @@ import {
 } from "./shell_toolbar_helpers.js";
 
 import { resolve_route, normalize_route } from "./route_resolver.js";
+import {
+    checked_nav_back,
+    nav_back_of_state,
+    state_with_nav_back,
+} from "./nav_back.js";
 import { text_node } from "./yui_text.js";
 import {
     badge_node, badge_tone, badge_text, paint_badge, name_control_with_badge,
@@ -253,6 +258,8 @@ let PRIVATE_DATA = {
      *  flight: it is navigated once the back() is over, or the traversal
      *  would run from it and undo it.  */
     deferred_route:  "",
+    /*  The way back that route declares (nav_back.js), null for none.  */
+    deferred_back:   null,
     /*  Bounds the wait for that back(): one that never lands must not
      *  hold every later navigation for ever.  */
     deferred_timer:  null,
@@ -277,6 +284,10 @@ let PRIVATE_DATA = {
      *  reloaded page, taken by navigate_to() at its entry for the
      *  EV_ROUTE_CHANGED of that route alone (a redirect gives false).  */
     route_from_history: false,
+    /*  The way back declared by the navigation that brought the reader
+     *  to `current_route` (nav_back.js), null for none: a mirror of the
+     *  state of its entry, for an entry of the same page made later.  */
+    nav_back:        null,
     entry_change_handler: null,
     popstate_handler: null,
     /*  Avatar item support — every toolbar item with type:"avatar"
@@ -711,6 +722,8 @@ function mt_stop(gobj)
     priv.restore_hash = "";
     priv.skip_hash = "";
     priv.deferred_route = "";
+    priv.deferred_back = null;
+    priv.nav_back = null;
     clear_deferred_timer(gobj);
     priv.expected_pop_ids = [];
     priv.given_up = null;
@@ -1562,6 +1575,60 @@ function reloaded_on_this_entry()
 }
 
 /************************************************************
+ *  The way back that the entry of `route` declares (nav_back.js), or
+ *  null. Asked before `current_route` is written.
+ *
+ *  A new entry of the page the reader is already on has none in its
+ *  state: an action route that returned to it (a theme button), the
+ *  route applied again over a dialog. The reader did not leave the
+ *  page, so its way back goes on, and that entry gets it. An entry
+ *  the reader came BACK to says what it holds, and nothing else.
+ ************************************************************/
+function nav_back_of_entry(gobj, route, from_history)
+{
+    let priv = gobj.priv;
+
+    if(!gobj_read_attr(gobj, "use_hash")) {
+        return null;
+    }
+    let held = nav_back_of_state(window.history.state);
+    if(held.error) {
+        log_warning(`C_YUI_SHELL: the way back in the entry of '${route}' is ignored: ${held.error}`);
+    }
+    if(held.back) {
+        /*  A redirect can end on the page it returns to: there the "←"
+         *  would go nowhere.  */
+        return (normalize_route(held.back.route) === route) ? null : held.back;
+    }
+    if(!priv.nav_back || from_history ||
+            route !== gobj_read_attr(gobj, "current_route")) {
+        return null;
+    }
+    write_nav_back(route, priv.nav_back);
+    return priv.nav_back;
+}
+
+/************************************************************
+ *  Write a way back in the state of the current entry.
+ ************************************************************/
+function write_nav_back(route, back)
+{
+    let state = state_with_nav_back(window.history.state, back);
+    if(!state) {
+        log_warning(
+            `C_YUI_SHELL: the entry of '${route}' holds a history state that is ` +
+            `not a plain object: its way back to '${back.route}' is not kept`
+        );
+        return;
+    }
+    try {
+        window.history.replaceState(state, "");
+    } catch(e) {
+        log_warning(`C_YUI_SHELL: keeping the way back of '${route}' failed: ${e}`);
+    }
+}
+
+/************************************************************
  *  Navigate: make `route` active.  Both trailing args are internal;
  *  external callers omit them.
  *      depth    — the redirect-recursion counter (submenu default,
@@ -1801,8 +1868,12 @@ function navigate_to(gobj, route, depth, no_drain)
                 try {
                     /*  Keep the current entry's state: if it is an
                      *  overlay's synthetic entry, nulling the marker
-                     *  would break its Back/dismiss bookkeeping. */
-                    window.history.replaceState(window.history.state, "", h);
+                     *  would break its Back/dismiss bookkeeping. And it
+                     *  shows the page the reader was on, so it takes
+                     *  the way back of that page too. */
+                    window.history.replaceState(
+                        state_with_nav_back(window.history.state, priv.nav_back) ||
+                            window.history.state, "", h);
                 } catch(e) {
                     window.location.hash = h;
                 }
@@ -1920,6 +1991,7 @@ function navigate_to(gobj, route, depth, no_drain)
 
     stage.active_route = matched_route;
     stage.shown[matched_route] = true;
+    priv.nav_back = nav_back_of_entry(gobj, route, from_history);
     gobj_write_attr(gobj, "current_route", route);
     remember_position(gobj, route);
     remember_route(gobj, route);
@@ -1972,7 +2044,8 @@ function navigate_to(gobj, route, depth, no_drain)
         parent_item: entry.parent_item,
         stage: stage_name,
         menu_id: entry.menu_id || "",
-        from_history: from_history
+        from_history: from_history,
+        back: priv.nav_back
     });
 
     /*  A `keep_alive` (or `eager`) view is hidden on exit, not destroyed,
@@ -3524,7 +3597,10 @@ function push_overlay_marker(gobj, entry)
         return true;
     }
     try {
-        window.history.pushState({ __yui_overlay__: entry.id }, "");
+        /*  The marker is an entry of the same page: a position written on
+         *  it, or a reload on it, finds the way back of the page.  */
+        window.history.pushState(state_with_nav_back(
+            { __yui_overlay__: entry.id }, nav_back_of_state(below).back), "");
         note_own_entry(gobj);
     } catch(e) {
         /*  pushState failed (rare): drop the entry so overlay_dismissed
@@ -3565,6 +3641,7 @@ function drop_expected_pops(gobj)
             `back() and is dropped: the history moved on to '${window.location.hash}'`
         );
         priv.deferred_route = "";
+        priv.deferred_back = null;
     }
     /*  The caller pushes the waiting markers, once it has handled the
      *  traversal that told it.  */
@@ -3582,7 +3659,7 @@ const DEFERRED_ROUTE_WAIT_MS = 1000;
  *  reader's, and saying otherwise is a false alarm.  */
 const LATE_LANDING_WINDOW_MS = 5000;
 
-function defer_route(gobj, route)
+function defer_route(gobj, route, back)
 {
     let priv = gobj.priv;
     if(priv.deferred_route && priv.deferred_route !== route) {
@@ -3592,6 +3669,7 @@ function defer_route(gobj, route)
         );
     }
     priv.deferred_route = route;
+    priv.deferred_back = back || null;
     arm_back_wait(gobj);
 }
 
@@ -3675,8 +3753,10 @@ function push_pending_markers(gobj)
     }
     if(priv.deferred_route) {
         let route = priv.deferred_route;
+        let back = priv.deferred_back;
         priv.deferred_route = "";
-        yui_shell_navigate(gobj, route);
+        priv.deferred_back = null;
+        yui_shell_navigate(gobj, route, {back: back});
     }
     return pushed;      // the ids of the markers it pushed, in order
 }
@@ -4909,6 +4989,29 @@ function yui_shell_unwatch_changes(gobj)
 }
 
 /************************************************************
+ *  The `back` of yui_shell_navigate(), checked, or null. One that
+ *  cannot be kept does not stop the navigation: the "←" goes up.
+ ************************************************************/
+function nav_back_option(gobj, route, opts)
+{
+    if(!opts || opts.back === undefined || opts.back === null) {
+        return null;
+    }
+    if(opts.replace || !gobj_read_attr(gobj, "use_hash")) {
+        log_error(
+            `C_YUI_SHELL: the navigation to '${route}' declares a 'back' and makes ` +
+            `no history entry to keep it (${opts.replace ? "a replace" : "use_hash is off"}): ignored`
+        );
+        return null;
+    }
+    let checked = checked_nav_back(opts.back);
+    if(checked.error) {
+        log_error(`C_YUI_SHELL: the 'back' of the navigation to '${route}' is ignored: ${checked.error}`);
+    }
+    return checked.back;
+}
+
+/************************************************************
  *  Programmatic navigation.
  *
  *  Default — PUSH: the user MOVED somewhere new, so change the URL via
@@ -4923,9 +5026,19 @@ function yui_shell_unwatch_changes(gobj)
  *
  *  `opts.push:true` is redundant now (it IS the default) but stays valid,
  *  so migrated call sites keep documenting their intent explicitly.
+ *
+ *  `opts.back:{route, label|text}` — the "←" of the page this navigation
+ *  opens (the backbar of a C_YUI_NODE, or of a `submenu.index` section)
+ *  returns to that route, and not up one level. For a control that takes
+ *  the reader to another place of the same section, where browser Back
+ *  returns to the page they left and a "← section" does not. `label` is an
+ *  i18n key and `text` is data. It lives in the entry this push makes
+ *  (nav_back.js, ROUTING.md §7), so a replace takes none.
  ************************************************************/
 function yui_shell_navigate(shell_gobj, route, opts)
 {
+    let back = nav_back_option(shell_gobj, route, opts);
+
     if(!(opts && opts.replace) && gobj_read_attr(shell_gobj, "use_hash")) {
         let priv = shell_gobj.priv;
         if(priv && priv.expected_pops > 0) {
@@ -4934,13 +5047,18 @@ function yui_shell_navigate(shell_gobj, route, opts)
              *  navigates): a push now lands BEFORE the traversal, which
              *  then runs from it and undoes it (and in Firefox lands on
              *  the closed overlay's marker). Navigate once it is over.  */
-            defer_route(shell_gobj, route);
+            defer_route(shell_gobj, route, back);
             return;
         }
         let target_hash = route_to_hash(route);
         if(window.location.hash !== target_hash) {
             /*  Push a real history entry; the hashchange handler mounts. */
             window.location.hash = target_hash;
+            if(back) {
+                /*  The push is done and its hashchange is queued: the
+                 *  entry is this one, and the mount reads it.  */
+                write_nav_back(route, back);
+            }
             return;
         }
         /*  Same hash — hashchange won't fire; fall through to mount. */

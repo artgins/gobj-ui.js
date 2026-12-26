@@ -305,6 +305,30 @@ export function nav_mode_depth(declared_depth, mode)
 }
 
 /************************************************************
+ *  Does one of the nodes BELOW the asking one draw a backbar?
+ *
+ *      projections — of the nodes on the path under it, from its
+ *                    child down to the tip (the tip draws none).
+ *      depth, mode — of the active path, as for the asking node.
+ *
+ *  A page shows one "←" per ancestor with a backbar. The one that a
+ *  navigation can aim (its `back`) is the nearest to the page.
+ ************************************************************/
+export function backbar_below(projections, depth, mode)
+{
+    for(let i = 0; i < projections.length - 1; i++) {
+        if(!chrome_visible(projections.length - 1 - i, depth)) {
+            continue;
+        }
+        let renders = nav_mode_renders(projections[i], mode, "chrome", false);
+        if(renders.some((r) => r.layout === "backbar" && !r.zone)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/************************************************************
  *  Validate + fill one node spec.  Returns the normalized spec,
  *  or null when it is unusable; every rejection pushes a
  *  human-readable line into `errors` (the caller logs them —
@@ -352,6 +376,8 @@ export function normalize_spec(spec, errors, where)
         remember_position: !!spec.remember_position,
         /*  "" = not declared: a bare route to the node shows its index.  */
         default_child: "",
+        /*  A link whose tail is a page, one level under it.  */
+        tail_is_page: false,
         children: []
     };
 
@@ -455,6 +481,19 @@ export function normalize_spec(spec, errors, where)
             gclass: l.gclass,
             kw:     (l.kw && typeof l.kw === "object") ? l.kw : {}
         };
+    }
+
+    /*  Only a link owns a tail: under any other node there are nodes, each
+     *  one a level of its own. */
+    if(spec.tail_is_page) {
+        if(!out.link) {
+            errors.push(
+                `node '${at}${id}': 'tail_is_page' is for a node with a 'link' — ` +
+                `it says what the url below the link is`
+            );
+            return null;
+        }
+        out.tail_is_page = true;
     }
 
     if(spec.children !== undefined && spec.children !== null) {

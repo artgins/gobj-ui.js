@@ -139,7 +139,7 @@ The shell emits two events (both carry the full picture):
 - `EV_ROUTE_REQUESTED {route, from}` — an audit witness, published *before* any
   work, for every requested route (including redirects and failures).
 - `EV_ROUTE_CHANGED {route, base, subpath, item, parent_item, stage, menu_id,
-  from_history}` — published after the view for `base` is mounted/shown.
+  from_history, back}` — published after the view for `base` is mounted/shown.
   `base` is the declared route the view is keyed by. `subpath` is the view's
   dynamic tail. `from_history` is `true` when the route is an entry of the
   session history that the user came back to: a Back or a Forward (told by the
@@ -154,6 +154,9 @@ The shell emits two events (both carry the full picture):
   with no hash, the route under a `stay` action, and the route that an action
   moves on to. For example, F5 on `#/unknown` with the default route
   `/versions/sdk` gives `{route: "/versions/sdk", from_history: false}`.
+  `back` is the way back that the navigation declared, `{route, label, text}`,
+  or `null` (§7). The backbars read it. A view that draws a "←" of its own can
+  read it too.
 
 **A view's contract:**
 1. On `EV_ROUTE_CHANGED` for *its* `base`, apply `subpath` to its own state
@@ -341,8 +344,29 @@ rare exception — see the shell's action-route handling).
   topics view's `←`, the treedb graph's `← back` and the schema editor's `←`
   (when it has a route of its own) use it.
   A "←" that means UP a level (the `backbar` of `C_YUI_NAV`/`C_YUI_NODE`, which
-  names the section it goes to) is a different control, and stays a fixed
-  route.
+  names the section it goes to) is a different control. Its route is fixed,
+  unless the navigation declares a way back (next item).
+- **A declared way back** (`yui_shell_navigate(shell, route, {back: {route,
+  label | text}})`, since gobj-ui 7.42.1). A control on the page of a record
+  can open another place of the same section. The backbar of that place goes
+  UP to the section, and the Back of the browser goes to the record: two ways
+  back that go to different places. The control knows where the reader is, so
+  it declares it, and the backbar goes there too:
+
+  ```js
+  yui_shell_navigate(shell, "/store/settings", {
+      back: {route: "/store/map/north", text: "North store"}   // data
+  });
+  yui_shell_navigate(shell, "/store/settings", {
+      back: {route: "/store/orders", label: "orders"}          // an i18n key
+  });
+  ```
+
+  The shell keeps it in the `history.state` of the entry that the push makes,
+  under `__yui_back__`. So it obeys §1: the browser's stack holds it, and no
+  gclass keeps a list. Back, Forward and F5 find it again. A replace on that
+  entry keeps it, and an action route that returns to the page keeps it. A new
+  push has none. The click on the "←" is a push, as any click of a nav.
 - **Back/Forward** need no code: they change the hash, the shell re-routes
   through the same path, views react to `EV_ROUTE_CHANGED` (including an empty
   `subpath` → view home).

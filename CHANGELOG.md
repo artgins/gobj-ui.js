@@ -5,6 +5,34 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.42.1 (2026-12-26)
+
+Where the "←" of a backbar goes. With no use of the two new options, every "←"
+goes to the same place as before. The library needs nothing new of gobj-js, and
+the locales of an app need no new key.
+
+- **`yui_shell_navigate(shell, route, {back: {route, label | text}})`: the
+  navigation declares the way back.** A control on the page of a record can
+  open another place of the same section. There the backbar went up to the
+  index of the section, and the Back of the browser went to the record. With
+  `back`, the "←" goes to the record too. `label` is an i18n key and `text` is
+  data. It belongs to the entry of the browser history, so Back, Forward and F5
+  find it again, and a menu or a link to the same page has none. It works for
+  the backbar of a `C_YUI_NODE` tree and of a `submenu.index` section. See the
+  README (*Where the "←" of a backbar goes*) and ROUTING.md §7.
+- **`tail_is_page` in a `C_YUI_NODE` with a `link`.** On a page below the link
+  (`/store/map/north`), the backbar went to the index over the link (`/store`)
+  and skipped a level. With `"tail_is_page": true` it goes to the link
+  (`/store/map`), with the name of the link. It is off by default, because a
+  viewer can have a "←" of its own.
+- `EV_ROUTE_CHANGED` of the shell carries `back`: `{route, label, text}` or
+  `null`.
+- `C_YUI_NAV`: the text of a backbar is drawn translated. Before, it was the
+  raw key until the translator of the shell ran over it.
+- The demo shows both options on a phone: Cards > Energy > North building >
+  Meter 1. `scripts/qa-history.mjs` has the case (o) in Chromium and Firefox,
+  and it runs the two browsers at the same time.
+
 ## 7.42.0 (2026-12-26)
 
 One correction of the tables, with SDK 7.42.0. The library needs nothing new of gobj-js.

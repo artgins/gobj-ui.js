@@ -103,6 +103,15 @@
  *      session history that holds a bare route is an index the
  *      operator saw, and Back and Forward rewrite nothing.
  *
+ *      WHERE A BACKBAR GOES
+ *      --------------------
+ *      UP one level: to the index of the node that draws it. Two
+ *      things move it. A link flagged `tail_is_page` is a level of
+ *      its own: on a page below it, the "←" goes to the link. And a
+ *      navigation that declares a way back (`back` of
+ *      yui_shell_navigate()) aims the backbar nearest to the page,
+ *      while the reader is on the entry that it made.
+ *
  *          Copyright (c) 2026, ArtGins.
  *          All Rights Reserved.
  ***********************************************************************/
@@ -151,6 +160,7 @@ import {
     is_nav_mode,
     nav_mode_renders,
     nav_mode_depth,
+    backbar_below,
     NAV_MODES,
 } from "./node_tree_model.js";
 
@@ -201,6 +211,8 @@ SDATA(data_type_t.DTP_STRING,   "nav_mode",     0,  "",     "ROOT only: how the 
 SDATA(data_type_t.DTP_STRING,   "default_child", 0,  "",     "Id of the child a route that enters this node and ends here opens (replace), instead of the index of its children. The position the parent remembers for this node (remember_position) wins. Empty: the index"),
 SDATA(data_type_t.DTP_BOOLEAN,  "remember_position", 0, false, "A nav item points at WHERE THE OPERATOR LEFT that child, not at its bare route: the tail last active under each child is remembered and appended. For a tree whose children are workspaces with a position inside them (a treedb and its open topic); off for one whose children are pages, where the item IS the destination"),
 
+SDATA(data_type_t.DTP_BOOLEAN,  "tail_is_page", 0,  false,  "LINK only: what the url holds below this link is a page of its own, one level under it, so the backbar there goes up to this link and not to the index of its parent. Off for a viewer with a \"←\" of its own"),
+
 SDATA(data_type_t.DTP_POINTER,  "$container",   0,  null,   "Root HTMLElement (shell view contract)"),
 SDATA_END()
 ];
@@ -218,6 +230,7 @@ let PRIVATE_DATA = {
     chrome_depth:   null,   /*  effective for the active path (null = all) */
     distance:       0,      /*  segments from me down to the tip           */
     chain:          null,   /*  nodes from my child down to the tip        */
+    back:           null,   /*  the way back the navigation declared (nav_back.js) */
     is_root:        false,
     stage:          "",     /*  root: the shell stage that shows me ("" = not shown yet) */
     $chrome:        null,
@@ -729,6 +742,31 @@ function child_nav_route(gobj, id)
     return nav_route_with_tail(route, gobj.priv.remembered[id]);
 }
 
+/************************************************************
+ *  Where the backbar of my chrome goes, and its name.
+ ************************************************************/
+function backbar_kw(gobj, active_id)
+{
+    let priv = gobj.priv;
+    let up = gobj;
+
+    let child = find_child(gobj, active_id);
+    if(child && gobj_read_bool_attr(child, "tail_is_page") && priv.remembered[active_id]) {
+        up = child;     // the reader is on a page below my link
+    }
+    let kw = {
+        nav_label:  gobj_read_attr(up, "label") || gobj_read_attr(up, "node_id"),
+        back_route: route_of(up)
+    };
+    if(priv.back) {
+        let below = (priv.chain || []).map((node) => gobj_read_attr(node, "projection"));
+        if(!backbar_below(below, priv.chrome_depth, nav_mode_of(gobj))) {
+            kw.back = priv.back;
+        }
+    }
+    return kw;
+}
+
 function render_projection(gobj, mode, $where, active_route, active_id, zones_only)
 {
     let priv = gobj.priv;
@@ -778,10 +816,11 @@ function render_projection(gobj, mode, $where, active_route, active_id, zones_on
             continue;
         }
         let $target = $where;
+        let backbar = (render.layout === "backbar") ? backbar_kw(gobj, active_id) : {};
         let nav = gobj_create_pure_child(
             `${NAV_PREFIX}${mode}_${i}__`,
             "C_YUI_NAV",
-            {
+            Object.assign({
                 menu_id:      `node.${my_route}`,
                 nav_label:    gobj_read_attr(gobj, "label") || gobj_read_attr(gobj, "node_id"),
                 menu_items:   items,
@@ -791,10 +830,8 @@ function render_projection(gobj, mode, $where, active_route, active_id, zones_on
                 show_label:   render.show_label !== false,
                 show_on:      render.show_on || "",
                 level:        render.zone ? "primary" : "secondary",
-                /*  A backbar goes UP: back to this node's own index. */
-                back_route:   (render.layout === "backbar") ? my_route : "",
                 active_route: active_route || ""
-            },
+            }, backbar),
             gobj
         );
         gobj_start(nav);
@@ -1162,12 +1199,14 @@ function open_child(gobj, tail)
  *  (its `remember_position`), "" for nothing. `from_history`:
  *  the route is an entry of the session history that the reader
  *  came back to (Back, Forward, a reload), so it is a place they
- *  saw, never one to redirect.
+ *  saw, never one to redirect. `back`: the way back that the
+ *  navigation to the route declared, null for none.
  *  Returns the new state name.
  ************************************************************/
-function activate(gobj, subpath, inherited_depth, position, from_history)
+function activate(gobj, subpath, inherited_depth, position, from_history, back)
 {
     let priv = gobj.priv;
+    priv.back = back;
     let {head, tail} = head_tail(subpath);
     /*  Coming back to a content I already built: it is told (EV_VIEW_SHOWN)  */
     let back_to_content = !!priv.content_gobj &&
@@ -1280,7 +1319,8 @@ function activate(gobj, subpath, inherited_depth, position, from_history)
         subpath: tail,
         chrome_depth: priv.chrome_depth,
         position: left_at,
-        from_history: from_history
+        from_history: from_history,
+        back: back
     }, gobj);
     return "ST_CHILD";
 }
@@ -1438,7 +1478,8 @@ function ac_route_changed(gobj, event, kw, src)
 
     priv.stage = stage;
     gobj_change_state(gobj,
-        activate(gobj, kw.subpath || "", null, "", kw.from_history === true));
+        activate(gobj, kw.subpath || "", null, "", kw.from_history === true,
+            kw.back || null));
     return 0;
 }
 
@@ -1448,7 +1489,7 @@ function ac_route_changed(gobj, event, kw, src)
 function ac_activate(gobj, event, kw, src)
 {
     gobj_change_state(gobj, activate(gobj, kw.subpath || "", kw.chrome_depth,
-        kw.position || "", kw.from_history === true));
+        kw.position || "", kw.from_history === true, kw.back || null));
     return 0;
 }
 
@@ -1624,6 +1665,9 @@ function ac_add_node(gobj, event, kw, src)
     }
     if(spec.default_child) {
         kw_child.default_child = spec.default_child;
+    }
+    if(spec.tail_is_page) {
+        kw_child.tail_is_page = true;
     }
     let child = gobj_create_pure_child(spec.id, GCLASS_NAME, kw_child, gobj);
 

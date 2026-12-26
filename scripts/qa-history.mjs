@@ -84,6 +84,12 @@
  *            come back to the reader's entry, the second going over
  *            them the other way. Up to gobj-ui 7.26.50 they were
  *            never taken off: four Backs, two of them dead.
+ *        (o) the "←" of the tree of /cards, on a phone: on a position of
+ *            a meter it goes up to the meter (`tail_is_page`), and on the
+ *            page that the meter's button opens it returns to that
+ *            position (`back` of yui_shell_navigate()), the place where
+ *            Back goes: also after a reload, and after a Back and a
+ *            Forward. A link to that page has no way back: it goes up.
  *
  *      Every Back of a case is counted: one that changes nothing on
  *      screen (the URL, the panel, the view, the preferences) is a DEAD
@@ -560,6 +566,71 @@ async function case_n(page)
     return {ok, relogged, after_back, leave, forward1, forward2};
 }
 
+/*  The "←" nearest to the page: where it goes, and its name.  */
+async function nearest_arrow(page)
+{
+    return page.evaluate(() => {
+        const seen = [...document.querySelectorAll(".yui-nav-back")]
+            .filter((a) => a.offsetParent !== null);
+        const a = seen[seen.length - 1];
+        return {
+            hash: location.hash,
+            to: a? a.getAttribute("href") : "",
+            name: a? a.getAttribute("aria-label") : "",
+            text: a? a.textContent.trim() : "",
+        };
+    });
+}
+
+async function case_o(page)
+{
+    await page.setViewportSize({width: 390, height: 844});
+    const METER = "#/cards/energy/north/m1";
+    const PLACE = `${METER}/kv`;
+    const OTHER = "#/cards/energy/south";
+    const TOPIC = "meters^north^m1";
+
+    await page.goto(BASE + METER, {waitUntil: "networkidle", timeout: 30000});
+    await page.waitForSelector(".TRANGER_MODE[data-mode=kv]", {timeout: 15000});
+    const at_link = await nearest_arrow(page);
+    await page.click(".TRANGER_MODE[data-mode=kv]");
+    await settle(page);
+    const at_place = await nearest_arrow(page);
+    await page.click(".TRANGER_RELATED");
+    await settle(page);
+    const at_other = await nearest_arrow(page);
+    await page.reload({waitUntil: "networkidle"});
+    await page.waitForSelector(".yui-nav-back", {timeout: 15000, state: "attached"});
+    await settle(page);
+    const reloaded = await nearest_arrow(page);
+    await page.goBack();
+    await settle(page);
+    const back = await nearest_arrow(page);
+    await page.goForward();
+    await settle(page);
+    const forward = await nearest_arrow(page);
+    await page.evaluate(() => {
+        const seen = [...document.querySelectorAll(".yui-nav-back")]
+            .filter((a) => a.offsetParent !== null);
+        seen[seen.length - 1].click();
+    });
+    await settle(page);
+    const clicked = await nearest_arrow(page);
+    /*  By another road, the same page goes up.  */
+    await link_to(page, OTHER);
+    const by_link = await nearest_arrow(page);
+
+    const is = (a, hash, to, name) => a.hash === hash && a.to === to &&
+        (!name || (a.name === name && a.text === name));
+    const ok =
+        is(at_link, METER, "#/cards/energy/north") &&
+        is(at_place, PLACE, METER) &&
+        is(at_other, OTHER, PLACE, TOPIC) && is(reloaded, OTHER, PLACE, TOPIC) &&
+        is(back, PLACE, METER) && is(forward, OTHER, PLACE, TOPIC) &&
+        is(clicked, PLACE, METER) && is(by_link, OTHER, "#/cards/energy");
+    return {ok, at_link, at_place, at_other, reloaded, back, forward, clicked, by_link};
+}
+
 /*
  *  The browser's own user agent, with the mark "Playwright" at the end.
  *  The daily report of a node (webstats) counts a user agent with that
@@ -590,7 +661,8 @@ let failures = 0;
 const errors = [];
 try {
     vite = await start_vite();
-    for(const [name, engine] of browsers) {
+    /*  The two browsers at the same time, on the one server.  */
+    await Promise.all(browsers.map(async ([name, engine]) => {
         const browser = await engine.launch({headless: !headed});
         try {
             const user_agent = await marked_user_agent(browser);
@@ -606,7 +678,8 @@ try {
                                       ["k: log out, and in later", case_k],
                                       ["l: close, log out and in", case_l],
                                       ["m: replaced by another page and back", case_m],
-                                      ["n: log out, move, and in later", case_n]]
+                                      ["n: log out, move, and in later", case_n],
+                                      ["o: where the arrow goes", case_o]]
                                       .filter(([label]) => !only_case || label.startsWith(`${only_case}:`))) {
                 const context = await browser.newContext({viewport: {width: 1250, height: 850},
                                                           userAgent: user_agent});
@@ -637,7 +710,7 @@ try {
         } finally {
             await browser.close();
         }
-    }
+    }));
 } finally {
     if(vite) {
         vite.kill("SIGTERM");

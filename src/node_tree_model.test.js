@@ -17,6 +17,7 @@ import {
     nav_mode_renders,
     nav_mode_depth,
     bare_route_opens,
+    backbar_below,
 } from "./node_tree_model.js";
 
 
@@ -470,5 +471,60 @@ describe("nav_route_with_tail — a nav item that points where you left", () => 
     test("no route at all is not a crash", () => {
         expect(nav_route_with_tail("", "users")).toBe("/users");
         expect(nav_route_with_tail(null, null)).toBe("");
+    });
+});
+
+describe("backbar_below — which backbar is the nearest to the page", () => {
+    const BAR = {chrome: {layout: "backbar"}};
+    const TABS_BAR = {chrome: [{layout: "tabs", show_on: ">=tablet"},
+                               {layout: "backbar", show_on: "<tablet"}]};
+    const TABS = {chrome: "tabs"};
+
+    test("the tip draws none, so its parent is the nearest", () => {
+        expect(backbar_below([BAR], null, "stack")).toBe(false);
+        expect(backbar_below([], null, "stack")).toBe(false);
+    });
+
+    test("a node on the path that draws one is nearer", () => {
+        expect(backbar_below([BAR, null], null, "stack")).toBe(true);
+        expect(backbar_below([TABS_BAR, null], null, "stack")).toBe(true);
+        expect(backbar_below([TABS, BAR, null], null, "stack")).toBe(true);
+        expect(backbar_below([TABS, null], null, "stack")).toBe(false);
+        expect(backbar_below([undefined, null], null, "stack")).toBe(false);
+    });
+
+    test("one that chrome_depth hides does not count, nor one in a zone", () => {
+        expect(backbar_below([BAR, TABS, null], 1, "stack")).toBe(false);
+        expect(backbar_below([BAR, TABS, null], 2, "stack")).toBe(true);
+        expect(backbar_below([{chrome: {layout: "backbar", zone: "top"}}, null], null, "stack")).toBe(false);
+    });
+
+    test("the mode decides over the declaration", () => {
+        expect(backbar_below([TABS, null], 1, "back")).toBe(true);
+        expect(backbar_below([BAR, null], 0, "path")).toBe(false);
+    });
+});
+
+describe("tail_is_page", () => {
+    const LINK = {kind: "records", gclass: "C_X"};
+
+    test("a link takes it, and it is off when nobody says it", () => {
+        const errors = [];
+        expect(normalize_spec({id: "map", link: LINK, tail_is_page: true}, errors, "/").tail_is_page).toBe(true);
+        expect(normalize_spec({id: "map", link: LINK}, errors, "/").tail_is_page).toBe(false);
+        expect(errors).toEqual([]);
+    });
+
+    test("a node with no link is refused: its tail is made of nodes", () => {
+        const errors = [];
+        expect(normalize_spec({id: "map", tail_is_page: true}, errors, "/")).toBe(null);
+        expect(errors.join("\n")).toMatch(/'tail_is_page' is for a node with a 'link'/);
+    });
+
+    test("what it answers is accepted again, at each level of the tree", () => {
+        const errors = [];
+        const once = normalize_spec({id: "a", children: [{id: "map", link: LINK, tail_is_page: true}, {id: "b"}]}, errors, "/");
+        expect(normalize_spec(once, errors, "/")).toEqual(once);
+        expect(errors).toEqual([]);
     });
 });

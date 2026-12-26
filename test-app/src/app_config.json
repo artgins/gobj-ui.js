@@ -613,9 +613,12 @@
                                                         "gclass": "C_DEMO_TRANGER_LINK",
                                                         "kw": {
                                                             "topic": "meters^north^m1",
-                                                            "records": 3418772
+                                                            "records": 3418772,
+                                                            "related_route": "/cards/energy/south",
+                                                            "related_label": "South building"
                                                         }
-                                                    }
+                                                    },
+                                                    "tail_is_page": true
                                                 },
                                                 {
                                                     "id": "m2",
@@ -626,9 +629,12 @@
                                                         "gclass": "C_DEMO_TRANGER_LINK",
                                                         "kw": {
                                                             "topic": "meters^north^m2",
-                                                            "records": 2904331
+                                                            "records": 2904331,
+                                                            "related_route": "/cards/energy/south",
+                                                            "related_label": "South building"
                                                         }
-                                                    }
+                                                    },
+                                                    "tail_is_page": true
                                                 }
                                             ],
                                             "aliases": [

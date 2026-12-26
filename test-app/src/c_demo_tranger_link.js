@@ -17,6 +17,11 @@
  *      (`<mode>` and `<mode>/<key>` here), the tree just stops
  *      owning them.
  *
+ *      It also shows the two things that move a "←" (phone width): the
+ *      node declares `tail_is_page`, so on a position below it the "←"
+ *      goes to the link; and the button of `related_route` navigates
+ *      with a `back`, so the "←" of the page it opens returns here.
+ *
  *      No backend: the rows are generated, the point is the routing
  *      contract, not the data.
  *
@@ -70,6 +75,8 @@ SDATA(data_type_t.DTP_POINTER,  "subscriber",   0,  null,   "Subscriber of outpu
 
 SDATA(data_type_t.DTP_STRING,   "topic",        0,  "",     "Timeranger topic this node links to"),
 SDATA(data_type_t.DTP_INTEGER,  "records",      0,  0,      "Record count, for the header"),
+SDATA(data_type_t.DTP_STRING,   "related_route", 0, "",     "Another place of the same section, opened with a way back to here (empty: no button)"),
+SDATA(data_type_t.DTP_STRING,   "related_label", 0, "",     "Its name, an i18n key"),
 SDATA(data_type_t.DTP_POINTER,  "$container",   0,  null,   "Root HTMLElement (node content contract)"),
 SDATA_END()
 ];
@@ -154,11 +161,18 @@ function build_ui(gobj)
         ["div", {class: `${GCLASS_NAME} TRANGER_CARD p-4`}, [
             ["div", {class: "TRANGER_HEAD mb-3"}],
             ["div", {class: "TRANGER_MODES buttons mb-3"}],
-            ["div", {class: "TRANGER_BODY"}]
+            ["div", {class: "TRANGER_BODY"}],
+            ["div", {class: "TRANGER_RELATED_ROW mt-4"}]
         ]]
     );
+    build_related(gobj, $container.querySelector(".TRANGER_RELATED_ROW"));
 
     $container.addEventListener("click", (ev) => {
+        if(ev.target.closest(".TRANGER_RELATED")) {
+            ev.preventDefault();
+            gobj_send_event(gobj, "EV_RELATED_CLICKED", {}, gobj);
+            return;
+        }
         let $btn = ev.target.closest("[data-mode], [data-key]");
         if(!$btn) {
             return;
@@ -173,6 +187,30 @@ function build_ui(gobj)
     });
 
     gobj_write_attr(gobj, "$container", $container);
+}
+
+/************************************************************
+ *  The button to the related page, when the config names one.
+ ************************************************************/
+function build_related(gobj, $row)
+{
+    let label = gobj_read_attr(gobj, "related_label");
+
+    if(!gobj_read_attr(gobj, "related_route")) {
+        return;
+    }
+    $row.appendChild(createElement2(
+        ["button", {
+            class: "button TRANGER_RELATED",
+            title: label,
+            "data-i18n-title": label,
+            "aria-label": label,
+            "data-i18n-aria-label": label
+        }, [
+            ["span", {class: "icon"}, ["i", {class: "yi-location-dot", "aria-hidden": "true"}]],
+            ["span", {i18n: label}, label]
+        ]]
+    ));
 }
 
 /************************************************************
@@ -326,6 +364,26 @@ function ac_position_clicked(gobj, event, kw, src)
     return 0;
 }
 
+/************************************************************
+ *  The related page: the reader goes there from HERE, so its "←"
+ *  returns here, as browser Back does. The topic is data.
+ ************************************************************/
+function ac_related_clicked(gobj, event, kw, src)
+{
+    let priv = gobj.priv;
+    let shell = yui_shell_of(gobj);
+
+    if(!shell) {
+        log_error(`${GCLASS_NAME}: no shell to navigate with`);
+        return -1;
+    }
+    let here = [priv.base, priv.mode, priv.key].filter(Boolean).join("/");
+    yui_shell_navigate(shell, gobj_read_attr(gobj, "related_route"), {
+        back: {route: here, text: gobj_read_attr(gobj, "topic")}
+    });
+    return 0;
+}
+
 
 /***************************************************************
  *              FSM
@@ -356,7 +414,8 @@ function create_gclass(gclass_name)
     const states = [
         ["ST_IDLE", [
             ["EV_ROUTE_CHANGED",        ac_route_changed,       null],
-            ["EV_POSITION_CLICKED",     ac_position_clicked,    null]
+            ["EV_POSITION_CLICKED",     ac_position_clicked,    null],
+            ["EV_RELATED_CLICKED",      ac_related_clicked,     null]
         ]]
     ];
 
@@ -365,7 +424,8 @@ function create_gclass(gclass_name)
      *---------------------------------------------*/
     const event_types = [
         ["EV_ROUTE_CHANGED",        0],
-        ["EV_POSITION_CLICKED",     0]
+        ["EV_POSITION_CLICKED",     0],
+        ["EV_RELATED_CLICKED",      0]
     ];
 
     __gclass__ = gclass_create(

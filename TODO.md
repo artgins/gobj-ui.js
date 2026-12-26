@@ -141,49 +141,6 @@ disk, but they are still four writes that change nothing.
 
 ---
 
-## 3. The backbar of `C_YUI_NODE`: back to the page that sent the reader — NOT DECIDED
-
-An application asked for this on 2026-12-26. Nothing is written yet.
-
-The case, on a phone: a button on a page of a record (`/a/map/<id>/x`) opens
-another tab of the same section (`/a/configurations`). The backbar of that
-tab goes up to the index of the section. The Back of the phone returns to the
-record. The reader sees two ways back that go to different places.
-
-ROUTING.md §7 says that this is correct today: the backbar goes UP one level,
-and its route is fixed. So the first point below changes a written rule, and
-the user decides it.
-
-1. **A way back that the navigation declares.** The proposal is
-   `yui_shell_navigate(shell, route, {push: true, back: {route, label}})`. The
-   node draws its backbar with that `back` while the reader is on that entry of
-   the browser history. Without `back`, nothing changes. Before you write it,
-   solve these points:
-   - A push writes `location.hash`, so the new entry has no state. The `back`
-     must go into the state of the entry after the push, or Back, Forward and
-     F5 lose it.
-   - An overlay adds an entry of its own on top (`push_overlay_marker()`), and
-     its state does not have the `back` of the entry below.
-   - A push waits when a `back()` of the shell is in flight (`defer_route()`),
-     and that path carries the route only.
-   - `label` is an i18n key or data (the name of a record). The backbar reads
-     it as a key today.
-   - The rule covers the layout `backbar` and the mode `"back"`. The tabs and
-     the breadcrumb do not change.
-2. **A link with a tail skips a level.** The backbar belongs to the parent of
-   the link, and its route is the route of the parent (`render_projection()`).
-   With the reader on `/a/map/<id>`, it goes to `/a` and not to `/a/map`. The
-   tail is known there, because the parent draws its navs again on each route.
-   Two points to solve first:
-   - A viewer that remembers its position must take the bare route as a step
-     up, and not open the last tail again. `yui_tab_position_plan()` does it.
-     A viewer with code of its own must be examined.
-   - The topics view and the treedb graph have a "←" of their own. With this
-     change, they show two controls for one step. So it must be an option of
-     the link, off by default.
-
----
-
 ## Acknowledged debt (not blocking anything)
 
 - **Focus-trap unit tests use hand-rolled DOM stubs.**  Stubs cover
