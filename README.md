@@ -5814,7 +5814,14 @@ yui_summary_refresh(priv.table);
 ```
 
 The content of a cell is one line, cut with an ellipsis. For a column that must
-show all its text, add `cssClass: "yui-cell-wrap"` and `variableHeight: true`.
+show all its text, add `cssClass: "yui-cell-wrap"` and `variableHeight: true`:
+
+```js
+{field: "cause", title: t("cause"), cssClass: "yui-cell-wrap", variableHeight: true},
+```
+
+Each row is then as high as its highest cell, also a row that a filter or
+another page draws for the first time (from 7.42.0).
 
 An app that uses this module needs these keys in its locales: `"show only the
 rows with this value"`, `"show every row again"`, `"open the record of this

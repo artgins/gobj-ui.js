@@ -31,6 +31,7 @@ const es_translation = {
     "#": "#",
     "version": "Versión",
     "cpu": "CPU",
+    "cause": "Causa",
     /*  What Tabulator draws for itself, asked through the `tr()` alias
      *  of yui_tabulator_i18n.js -- which is why no scan of `t(` saw
      *  these and the paginator stayed in English.  */

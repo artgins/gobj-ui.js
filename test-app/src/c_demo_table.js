@@ -56,6 +56,7 @@ const SAMPLE_YUNOS = [
     {role: "logcenter",     name: "logs^central",   version: "7.5.13", status: "paused"},
 ];
 const SAMPLE_COUNT = 90;
+const SAMPLE_CAUSE = "The yuno does not connect to its control center: the name of the host has no address";
 
 /*  The states: their name (an i18n key) and their color  */
 const STATUS_COLORS = {running: "is-success", stopped: "is-danger", paused: "is-warning"};
@@ -184,7 +185,8 @@ function sample_rows()
             ...yuno,
             id:   i + 1,
             name: `${yuno.name}-${i + 1}`,
-            cpu:  yuno.status === "running" ? Math.floor(Math.random() * 100) : 0
+            cpu:  yuno.status === "running" ? Math.floor(Math.random() * 100) : 0,
+            cause: i < SAMPLE_COUNT - 6 ? "" : SAMPLE_CAUSE
         });
     }
     return rows;
@@ -205,6 +207,8 @@ function make_columns()
             formatter: (cell) => createElement2(["span", {}, `${cell.getValue()} %`])},
         {field: "status",  minWidth: 150, title: t("status"), formatter: status_formatter,
             headerFilterFunc: yui_text_filter((row) => t(/* i18n: data */ row.status))},
+        {field: "cause",   minWidth: 170, title: t("cause"),    // all its text, in as many lines as it needs
+            cssClass: "yui-cell-wrap", variableHeight: true},
     ];
 }
 

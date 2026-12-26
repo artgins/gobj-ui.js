@@ -254,6 +254,42 @@ describe("new rows", () => {
     });
 });
 
+test("a row that a filter or another page draws first has one height, in all its cells", async () => {
+    /*  A cell is as high as its text, once it is in the document  */
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {configurable: true, get() {
+        if(!this.isConnected) {
+            return 0;
+        }
+        return this.classList.contains("tabulator-cell") ? 20 * (1 + Math.floor(this.textContent.length / 10)) : 400;
+    }});
+    try {
+        const data = Array.from({length: 46}, (_, i) => ({
+            id: i, name: `n${i}`, state: i < 40 ? "running" : "stopped", note: i < 40 ? "" : "x".repeat(25)}));
+        const {table, $host} = await build({data, size: 25, settings: {resizableRows: false}, columns: () => [
+            {field: "name", title: "name"},
+            {field: "state", title: "state"},
+            {field: "note", title: "note", cssClass: "yui-cell-wrap", variableHeight: true},
+        ]});
+        const heights = () => new Set(Array.from($host.querySelectorAll(".tabulator-row .tabulator-cell"))
+            .map(($cell) => $cell.style.height));
+        expect(heights()).toEqual(new Set(["20px"]));
+        table.setHeaderFilterValue("state", "stopped");
+        await turn();
+        expect($host.querySelectorAll(".tabulator-row").length).toBe(6);
+        expect(heights()).toEqual(new Set(["60px"]));
+
+        table.setHeaderFilterValue("state", "");
+        await turn();
+        await table.setPage(2);
+        await turn();
+        expect($host.querySelectorAll(".tabulator-row").length).toBe(21);
+        expect(heights()).toEqual(new Set(["20px", "60px"]));
+    } finally {
+        Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
+    }
+});
+
 test("another language: titles, rows and chips; the filter of a chip follows its text", async () => {
     const {table, $host} = await build();
     chip($host, "state", "stopped").click();

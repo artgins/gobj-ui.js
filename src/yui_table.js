@@ -294,6 +294,22 @@ function open_record(record, row)
 }
 
 /***************************************************************
+ *  With a column of `variableHeight`, each layout of Tabulator (6.7.1)
+ *  measures every row, also the ones of other pages, that have no cell
+ *  yet: they get no height, they count as measured, and when they are
+ *  drawn each cell keeps its own height. Measure them here.
+ ***************************************************************/
+function measure_rows(table)
+{
+    for(const row of table.getRows("visible")) {
+        const $cell = row.getElement().querySelector(".tabulator-cell");
+        if($cell && !$cell.style.height && "normalizeHeight" in row) {     // not in a row of totals
+            row.normalizeHeight();
+        }
+    }
+}
+
+/***************************************************************
  *  The table draws again when its box takes a new size, and when it
  *  comes into sight: Tabulator does it only when the browser window
  *  changes size. One redraw a frame, in its place (the page and the
@@ -458,6 +474,7 @@ function yui_table_create($host, opts = {})
     table.on("renderComplete", function() {
         if(!state.released) {
             refresh_chips(table, state);
+            measure_rows(table);
         }
     });
     follow_box(table, state);

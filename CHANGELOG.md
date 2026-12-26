@@ -5,6 +5,15 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## Unreleased
+
+- A table of `yui_table_create()` with a column of `variableHeight`: the cells
+  of a row that a filter or another page drew for the first time had different
+  heights, so the lines between the rows were broken. Tabulator 6.7.1 takes the
+  rows of the other pages as measured before they have cells. The table now
+  measures them when it draws them. The Table page of the demo has such a
+  column.
+
 ## 7.36.0 (2026-12-23)
 
 The column flag `e2e`, with SDK 7.36.0 and gobj-js 7.36.0.
