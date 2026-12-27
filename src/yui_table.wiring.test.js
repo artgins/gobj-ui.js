@@ -335,3 +335,30 @@ test("a table made again on the same host: one press, one action; a destroyed on
     expect(logged.filter((l) => l.level === "error").length).toBe(1);
     logged.length = 0;
 });
+
+test("a table destroyed before it is built is not built after", async () => {
+    const $host = document.body.appendChild(document.createElement("div"));
+    const gone = yui_table_create($host, {columns, data: ROWS});
+    let built = 0;
+    gone.on("tableBuilt", () => built++);
+    yui_table_destroy(gone);
+    $host.append("what the view shows now");
+    await turn();
+    await turn();
+    expect(built).toBe(0);
+    expect($host.textContent).toBe("what the view shows now");
+
+    yui_table_destroy(yui_table_create($host, {columns, data: ROWS}));
+    const {table} = await build({}, $host);
+    expect($host.querySelectorAll(".tabulator-header").length).toBe(1);
+    expect(names(table)).toBe("abc");
+});
+
+test("a table that another one replaces on its host before it is built takes no row", async () => {
+    const $host = document.body.appendChild(document.createElement("div"));
+    const first = yui_table_create($host, {columns, data: ROWS});
+    tables.push(first);
+    const {table} = await build({}, $host);
+    expect(first.getData()).toEqual([]);
+    expect(names(table)).toBe("abc");
+});

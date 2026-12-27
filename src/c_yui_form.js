@@ -101,6 +101,7 @@ import {
 } from "./form_time_value.js";
 import {form_time_cell_editor} from "./form_time_cell_editor.js";
 import {yui_tabulator_keep_edit_on_redraw, yui_tabulator_close_editor} from "./yui_tabulator_edit.js";
+import {yui_tabulator_cancel_build} from "./yui_tabulator_build.js";
 import {safe_locale} from "./yui_date_text.js";
 import {css_string} from "./yui_selector.js";
 import {parse_json_field, json_editor_value} from "./form_json_field.js";
@@ -695,6 +696,7 @@ function destroy_row_tables(gobj, $row)
         if($nested.tabulator) {
             yui_tabulator_close_editor($nested.tabulator, gobj_short_name(gobj));
             destroy_rows_tables(gobj, $nested.tabulator);
+            yui_tabulator_cancel_build($nested.tabulator);
             destroy_widget(gobj, "nested table", $nested.tabulator);
             $nested.tabulator = null;
         }
@@ -734,6 +736,7 @@ function destroy_widgets(gobj, $container)
         if($el.tabulator) {
             yui_tabulator_close_editor($el.tabulator, gobj_short_name(gobj));
             destroy_rows_tables(gobj, $el.tabulator);
+            yui_tabulator_cancel_build($el.tabulator);
             destroy_widget(gobj, "table", $el.tabulator);
             $el.tabulator = null;
             forget_table(gobj, $el);

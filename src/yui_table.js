@@ -38,6 +38,7 @@ import {yui_tabulator_lang, yui_tabulator_relocalize} from "./yui_tabulator_i18n
 import {yui_table_paging, yui_table_filters, yui_table_wire} from "./yui_table_standard.js";
 import {yui_window_open} from "./yui_window_open.js";
 import {text_node} from "./yui_text.js";
+import {yui_tabulator_cancel_build} from "./yui_tabulator_build.js";
 
 import "./yui_table.css";
 
@@ -468,7 +469,7 @@ function yui_table_create($host, opts = {})
         state.built = true;
         const rows = state.pending;
         state.pending = null;
-        if(rows) {
+        if(rows && !state.released) {
             yui_table_set_data(table, rows);
         }
     });
@@ -621,6 +622,7 @@ function yui_table_destroy(table)
             HOST_STATE.delete(state.$host);
         }
         STATE.delete(table);
+        yui_tabulator_cancel_build(table);
         table.destroy();
     }
     return null;

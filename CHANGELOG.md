@@ -5,6 +5,16 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## Unreleased
+
+- **A table destroyed before it is built is not built after.** Tabulator builds a
+  table on the next turn, and its `destroy()` does not cancel that. When the
+  reader changed view very fast, the old table was drawn again in its place. The
+  console then showed *"yui_table_set_data(): not a table of yui_table_create(),
+  or a destroyed one"*, or *"no table to filter"* in the table of a treedb topic.
+  This corrects the tables of `yui_table_create()`, of
+  `C_YUI_TREEDB_TOPIC_WITH_FORM` and of `C_YUI_FORM`.
+
 ## 7.42.2 (2026-12-27)
 
 A correction of the tables. The library needs nothing new of gobj-js, and the

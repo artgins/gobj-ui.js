@@ -82,6 +82,7 @@ import {yui_tabulator_lang, yui_tabulator_relocalize,
         yui_tabulator_name_row_selects,
         yui_tabulator_name_editor} from "./yui_tabulator_i18n.js";
 import {yui_tabulator_keep_edit_on_redraw, yui_tabulator_close_editor} from "./yui_tabulator_edit.js";
+import {yui_tabulator_cancel_build} from "./yui_tabulator_build.js";
 
 import {
     yui_selection_column,
@@ -1960,6 +1961,9 @@ function create_tabulator(gobj)
     });
     tabulator._ready = false;
     tabulator.on("tableBuilt", function() {
+        if(tabulator.destroyed === true) {
+            return;     // the view ended with its first page on the way
+        }
         /*  Tabulator gives its header-filter boxes no name of any kind:
          *  on screen the column above says what each one filters, and to
          *  a reader they are a row of anonymous text boxes.  */
@@ -2137,6 +2141,7 @@ function table__destroy(gobj)
     let tabulator = gobj_read_attr(gobj, "tabulator");
     if(tabulator) {
         yui_tabulator_close_editor(tabulator, gobj_short_name(gobj));
+        yui_tabulator_cancel_build(tabulator);
         try {
             tabulator.destroy();
         } catch(e) {
