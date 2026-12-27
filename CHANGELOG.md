@@ -5,7 +5,25 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased
+## 7.42.3 (2026-12-27)
+
+A number in the title and in the buttons of a confirmation, and a correction of
+the tables. The library needs nothing new of gobj-js, and the locales of an app
+need no new key.
+
+- **A confirmation can say "Update 273" in its title and in its button.** Each
+  key of `yui_shell_confirm_*()` takes its parameters in an option with its name
+  and `_params`: `title_params`, `message_params`, `yes_label_params`,
+  `confirm_label_params` and the others. The keys stay where they are, and a
+  confirmation with no parameters does not change.
+
+  ```js
+  yui_shell_confirm_yesno(shell, "the nodes restart", {
+      t:         t,
+      title:     "update nodes",  title_params: {count: 273},
+      yes_label: "update n",      yes_label_params: {count: 273}
+  });
+  ```
 
 - **A table destroyed before it is built is not built after.** Tabulator builds a
   table on the next turn, and its `destroy()` does not cancel that. When the

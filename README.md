@@ -1355,7 +1355,9 @@ obvious.
 Three things this cost, worth knowing before composing any message from keys:
 
 - `yui_shell_confirm_*` renders its message **as an i18n key**, so a composed
-  sentence can never be one. Pass DOM instead — the helper takes it.
+  sentence can never be one. Pass DOM instead — the helper takes it. For one
+  key with a number or a name in it, `message_params` is enough (since
+  `7.42.3`).
 - `createElement2` **trims text nodes**, so a `["span", {}, " "]` separator
   vanishes and the question reads "BorrarDeveloper". Space with CSS.
 - a **counted** word carries no `i18n` attribute: `yui_shell_show_modal` calls
@@ -4374,6 +4376,32 @@ if(await yui_shell_confirm_danger(shell, t("delete account detail"))) {
     /* only here has the red button been pressed */
 }
 ```
+
+**A number in the title and in the buttons** (since `7.42.3`). Each key takes
+its parameters in an option with its name and `_params`: `title_params`,
+`message_params` (for the message), `ok_label_params`, `yes_label_params`,
+`no_label_params`, `confirm_label_params` and `cancel_label_params`.
+
+```js
+yui_shell_confirm_yesno(shell, "the nodes restart", {
+    t:         t,
+    title:     "update nodes",  title_params: {count: 273},
+    yes_label: "update n",      yes_label_params: {count: 273},
+    no_label:  "cancel"
+});
+```
+
+```js
+// en.js of the app: i18next takes the plural from `count`
+"update nodes": "Update {{count}} nodes",
+"update nodes_one": "Update {{count}} node",
+"update n": "Update {{count}}",
+```
+
+A value is text: `R&D` is shown as it is, and a `<b>` in it is never markup.
+A text with parameters does not follow a change of language while the dialog is
+open, because `refresh_language()` translates from the key alone. The backdrop
+of the dialog covers the control of the language, so a user cannot do it.
 
 ### `C_YUI_FORM` — choosing the bottom toolbar
 

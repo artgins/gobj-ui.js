@@ -636,6 +636,23 @@ const CONFIRM_TYPE_ICONS = {
     "error":    "yi-circle-exclamation",
 };
 
+/***************************************************************
+ *  The text of a key that carries parameters ("update {{count}}").
+ *
+ *  It is translated here, once, and its element carries no
+ *  `data-i18n`: refresh_language() translates from the key alone,
+ *  so it would put back a text with no number.  Nothing is lost: a
+ *  confirmation has a backdrop, and nobody changes the language
+ *  while it is open.
+ *
+ *  i18next escapes the values as HTML by default.  This text goes
+ *  in a Text node and in attributes, where "R&D" is not markup.
+ ***************************************************************/
+function text_with_params(key, params, t)
+{
+    return t(key, Object.assign({interpolation: {escapeValue: false}}, params));
+}
+
 function build_dialog(shell, message, buttons, opts)
 {
     let dismiss_value = buttons.find(b => b.dismiss).value;
@@ -648,6 +665,9 @@ function build_dialog(shell, message, buttons, opts)
     }
 
     let title = (opts && opts.title) || "";
+    let title_params = opts && opts.title_params;
+    let message_params = opts && opts.message_params;
+    let app_t = (opts && typeof opts.t === "function") ? opts.t : t;
 
     let type = ((opts && opts.type) || "question").toLowerCase();
     if(type === "danger") {
@@ -655,9 +675,16 @@ function build_dialog(shell, message, buttons, opts)
     }
     let icon = CONFIRM_TYPE_ICONS[type] || CONFIRM_TYPE_ICONS["question"];
 
-    let $body_children = (typeof message === "string")
-        ? [["p", {class: "CONFIRM_MSG yui-confirm-msg", i18n: message}, text_node(message)]]
-        : [message];
+    let $body_children;
+    if(typeof message !== "string") {
+        $body_children = [message];
+    } else if(message_params) {
+        $body_children = [["p", {class: "CONFIRM_MSG yui-confirm-msg"},
+            text_node(text_with_params(message, message_params, app_t))]];
+    } else {
+        $body_children = [["p", {class: "CONFIRM_MSG yui-confirm-msg", i18n: message},
+            text_node(message)]];
+    }
 
     let $footer_children = buttons.map(b => {
         let cls = "CONFIRM_BTN button px-5";
@@ -671,6 +698,12 @@ function build_dialog(shell, message, buttons, opts)
         /*  Named by its own label key: its text is its name for the eye,
          *  and the title and aria-label say the same to the pointer and
          *  to a reader, re-translated with it.  */
+        if(typeof b.label === "string" && b.label_params) {
+            let text = text_with_params(b.label, b.label_params, app_t);
+            btn_attrs.title = text;
+            btn_attrs["aria-label"] = text;
+            return ["button", btn_attrs, text_node(text)];
+        }
         if(typeof b.label === "string") {
             btn_attrs.i18n = b.label;
             btn_attrs.title = t(b.label);
@@ -688,10 +721,15 @@ function build_dialog(shell, message, buttons, opts)
     ];
     let label_id = `yui-confirm-${++__dialog_seq__}`;
     if(!empty_string(title)) {
-        $card_children.push(
-            ["p", {class: "CONFIRM_TITLE yui-confirm-title has-text-centered",
-                   id: `${label_id}-title`, i18n: title}, text_node(title)]
-        );
+        let title_attrs = {class: "CONFIRM_TITLE yui-confirm-title has-text-centered",
+                           id: `${label_id}-title`};
+        let title_text = title;
+        if(title_params) {
+            title_text = text_with_params(opts.title, title_params, app_t);
+        } else {
+            title_attrs.i18n = title;
+        }
+        $card_children.push(["p", title_attrs, text_node(title_text)]);
     }
     $card_children.push(
         ["button", {class: "CONFIRM_CLOSE delete yui-confirm-x", title: t("close"), "data-i18n-title": "close",
@@ -817,7 +855,7 @@ export function yui_shell_confirm_ok(shell, message, opts)
         opts = Object.assign({}, opts, {type: "success"});
     }
     return build_dialog(shell, message, [
-        {label: label, value: "ok", kind: "primary", dismiss: true}
+        {label: label, label_params: opts.ok_label_params, value: "ok", kind: "primary", dismiss: true}
     ], opts).then(() => undefined);
 }
 
@@ -826,8 +864,8 @@ export function yui_shell_confirm_yesno(shell, message, opts)
     const yes_label = (opts && opts.yes_label) || DEFAULT_LABEL.yes;
     const no_label  = (opts && opts.no_label)  || DEFAULT_LABEL.no;
     return build_dialog(shell, message, [
-        {label: no_label,  value: "no", dismiss: true},
-        {label: yes_label, value: "yes", kind: "primary"}
+        {label: no_label,  label_params: opts && opts.no_label_params,  value: "no", dismiss: true},
+        {label: yes_label, label_params: opts && opts.yes_label_params, value: "yes", kind: "primary"}
     ], opts).then(v => v === "yes");
 }
 
@@ -854,8 +892,8 @@ export function yui_shell_confirm_danger(shell, message, opts)
         opts = Object.assign({}, opts, {type: "danger"});
     }
     return build_dialog(shell, message, [
-        {label: cancel_label,  value: "cancel", dismiss: true},
-        {label: confirm_label, value: "confirm", kind: "danger"}
+        {label: cancel_label,  label_params: opts.cancel_label_params,  value: "cancel", dismiss: true},
+        {label: confirm_label, label_params: opts.confirm_label_params, value: "confirm", kind: "danger"}
     ], opts).then(v => v === "confirm");
 }
 
@@ -870,8 +908,8 @@ export function yui_shell_confirm_yesnocancel(shell, message, opts)
     const no_label     = (opts && opts.no_label)     || DEFAULT_LABEL.no;
     const cancel_label = (opts && opts.cancel_label) || DEFAULT_LABEL.cancel;
     return build_dialog(shell, message, [
-        {label: no_label,     value: "no"},
-        {label: cancel_label, value: "cancel", dismiss: true},
-        {label: yes_label,    value: "yes", kind: "primary"}
+        {label: no_label,     label_params: opts && opts.no_label_params,     value: "no"},
+        {label: cancel_label, label_params: opts && opts.cancel_label_params, value: "cancel", dismiss: true},
+        {label: yes_label,    label_params: opts && opts.yes_label_params,    value: "yes", kind: "primary"}
     ], opts);
 }

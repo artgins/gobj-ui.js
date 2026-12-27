@@ -175,6 +175,7 @@ export const I18N_KEY_FUNCTIONS = Object.freeze([
     {module: "shell_modals.js", name: "show_notification", exported: false, keys: ["2"]},
     {module: "shell_modals.js", name: "build_dialog", exported: false,
         keys: ["1", "2[].label", "3.title"]},
+    {module: "shell_modals.js", name: "text_with_params", exported: false, keys: ["0"]},
     {module: "yui_time.js", name: "tr", exported: false, keys: ["1"]},
     {module: "yui_tabulator_i18n.js", name: "tr", exported: false, keys: ["0"]},
     {module: "yui_toolbar.js", name: "arrow_button", exported: false, keys: ["2"]},

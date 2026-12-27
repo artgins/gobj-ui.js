@@ -74,6 +74,23 @@ const TRIGGERS = [
         }
     },
     {
+        id: "shell-params", label: "confirm with a number", icon: "yi-question",
+        run: (echo, gobj) => {
+            yui_shell_confirm_yesno(
+                yui_shell_of(gobj),
+                "All changes will be lost. Are you sure?",
+                {
+                    t:         t,
+                    title:     "update nodes",  title_params: {count: 273},
+                    yes_label: "update n",      yes_label_params: {count: 273},
+                    no_label:  "cancel"
+                }
+            ).then((answer) => {
+                echo(`yui_shell_confirm_yesno -> ${answer}`);
+            });
+        }
+    },
+    {
         id: "shell-ok", label: "confirm ok", icon: "yi-circle-check",
         run: (echo, gobj) => {
             yui_shell_confirm_ok(

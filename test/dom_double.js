@@ -84,6 +84,8 @@ function make_style()
 }
 
 class FakeNode {
+    static ELEMENT_NODE = 1;
+    static TEXT_NODE = 3;
     constructor() {
         this.parentNode = null;
         this.childNodes = [];
@@ -128,6 +130,13 @@ class FakeText extends FakeNode {
         return this.data;
     }
     set textContent(v) {
+        this.data = String(v);
+    }
+    /*  What refresh_language() reads and writes  */
+    get nodeValue() {
+        return this.data;
+    }
+    set nodeValue(v) {
         this.data = String(v);
     }
     cloneNode() {
