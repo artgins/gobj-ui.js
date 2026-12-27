@@ -141,6 +141,36 @@ disk, but they are still four writes that change nothing.
 
 ---
 
+## 3. A number in the title and in the buttons of a confirmation
+
+An application asks for it (2026-12-27): a dialog that says "Update 273" in its
+title and in its button. Today it cannot.
+
+`yui_shell_confirm_*()` reads its title and its labels as i18n keys, and it
+calls `t(key)` with no parameters. The message accepts DOM, so the application
+writes the number there. The title accepts only a string. A label accepts DOM,
+but that button then has no `title` and no `aria-label`.
+
+The proposal is to add the parameters beside each key:
+
+```js
+yui_shell_confirm_yesno(shell, $message, {
+    title: "update n nodes",        title_params: {count: 273},
+    yes_label: "update n",          yes_params: {count: 273},
+    no_label: "cancel"
+});
+```
+
+- The keys stay in `opts.title` and `opts.yes_label`, so `I18N_KEY_FUNCTIONS`
+  and `validate-locales` do not change.
+- `refresh_language()` of gobj-js translates again from the key alone, and it
+  loses the number. Before the code, decide between two ways: a text with
+  parameters carries no `data-i18n`, or gobj-js learns to read the parameters
+  from an attribute. The second way needs a version of gobj-js.
+- `yui_shell_show_modal()` has the same limit in its title.
+
+---
+
 ## Acknowledged debt (not blocking anything)
 
 - **Focus-trap unit tests use hand-rolled DOM stubs.**  Stubs cover
