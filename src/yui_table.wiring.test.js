@@ -12,6 +12,8 @@
  *          All Rights Reserved.
  ***********************************************************************/
 import {describe, test, expect, beforeAll, beforeEach, afterEach} from "vitest";
+import {readFileSync} from "node:fs";
+import {join} from "node:path";
 
 globalThis.ResizeObserver = class {
     observe() {
@@ -288,6 +290,16 @@ test("a row that a filter or another page draws first has one height, in all its
     } finally {
         Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
     }
+});
+
+test("a long text shows its ellipsis: no cell is a flex box, the style centers it", async () => {
+    const {$host} = await build();
+    const $cells = Array.from($host.querySelectorAll(".tabulator-row .tabulator-cell"));
+    expect($cells.length).toBeGreaterThan(0);
+    expect($cells.filter(($cell) => $cell.style.display.includes("flex"))).toEqual([]);
+    expect($host.matches(".tabulator.yui-table")).toBe(true);
+    const css = readFileSync(join(import.meta.dirname, "yui_table.css"), "utf8");
+    expect(css).toMatch(/\.tabulator\.yui-table \.tabulator-row \.tabulator-cell \{\s*align-content: center;/);
 });
 
 test("another language: titles, rows and chips; the filter of a chip follows its text", async () => {

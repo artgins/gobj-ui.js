@@ -102,6 +102,13 @@
     line-height: 1;
     vertical-align: middle;
 }
+/*  A name with no glyph, or an error: a text in a cell that `vertAlign`
+ *  makes a flex box, so it takes its own ellipsis  */
+.ICON_CELL_UNKNOWN {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 
 /*
  *  What a `file` column shows in a cell: the asset id, shortened, or the

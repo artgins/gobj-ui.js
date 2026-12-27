@@ -10,6 +10,24 @@
     outline-offset: -2px;
 }
 
+/*  The content of a cell in the middle of its row. It is not Tabulator's
+ *  `vertAlign`, which makes the cell a flex box, where a long text is cut
+ *  with no ellipsis  */
+.tabulator.yui-table .tabulator-row .tabulator-cell {
+    align-content: center;
+}
+.tabulator.yui-table .tabulator-row .tabulator-cell > .tag {
+    vertical-align: top;        /*  as high as the line: on the baseline it makes the row higher  */
+    max-width: 100%;
+}
+/*  Bulma's tag is a flex box too. One with an icon stays so  */
+.tabulator.yui-table .tabulator-row .tabulator-cell > .tag:not(:has(*)) {
+    display: inline-block;
+    align-content: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /*  A long text of a cell, whole, in as many lines as it needs: the column
  *  also says `variableHeight: true`  */
 .tabulator .tabulator-cell.yui-cell-wrap {

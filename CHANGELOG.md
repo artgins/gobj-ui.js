@@ -5,6 +5,24 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.42.2 (2026-12-27)
+
+A correction of the tables. The library needs nothing new of gobj-js, and the
+locales of an app need no new key.
+
+- **A long text in a table of `yui_table_create()` shows its ellipsis.** The
+  text stopped at the border of the cell, with no mark that there was more. The
+  table set `vertAlign: "middle"` in every column. Tabulator then makes each
+  cell a flex box, where `text-overflow` has no effect. The style of the library
+  now centers the cells, in a table with the class `yui-table`. The height of
+  the rows does not change.
+- A tag with only a text, and wider than its cell, shows its ellipsis too.
+- For an app: a formatter that returns a `display: flex` box now fills the cell.
+  In a column with `hozAlign: "right"` or `"center"`, give the box its own
+  `justify-content`.
+- The treedb table: the name of an unknown icon, and the error of a drawing that
+  is not valid, show their ellipsis.
+
 ## 7.42.1 (2026-12-26)
 
 Where the "←" of a backbar goes. With no use of the two new options, every "←"

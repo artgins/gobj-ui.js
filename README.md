@@ -5859,8 +5859,19 @@ $summary.replaceChildren(createElement2(
 yui_summary_refresh(priv.table);
 ```
 
-The content of a cell is one line, cut with an ellipsis. For a column that must
-show all its text, add `cssClass: "yui-cell-wrap"` and `variableHeight: true`:
+The content of a cell is one line, cut with an ellipsis, in the middle of its
+row. A tag with only a text is cut in the same way (from 7.42.2). Two things
+stop the ellipsis:
+
+- **A `vertAlign` in the column.** Tabulator then makes the cell a flex box. The
+  table centers its cells with no `vertAlign`.
+- **A formatter that returns a flex box.** The box takes the full width of the
+  cell, so `hozAlign` does not move its content. Use `justify-content` in the
+  box, and give `min-width: 0`, `overflow: hidden` and `text-overflow: ellipsis`
+  to its text.
+
+For a column that must show all its text, add `cssClass: "yui-cell-wrap"` and
+`variableHeight: true`:
 
 ```js
 {field: "cause", title: t("cause"), cssClass: "yui-cell-wrap", variableHeight: true},

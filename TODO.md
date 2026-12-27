@@ -141,38 +141,6 @@ disk, but they are still four writes that change nothing.
 
 ---
 
-## 3. A long text in a table of `yui_table_create()` is cut with no ellipsis — OPEN
-
-An application reported this on 2026-12-26. It is a defect: the README says
-that the content of a cell is one line, cut with an ellipsis.
-
-`yui_table_create()` sets `vertAlign: "middle"` in every column. Tabulator then
-makes each cell an `inline-flex` box, and `text-overflow` has no effect on the
-content of a flex box. The text stops at the border of the cell, with no mark
-that there is more. It occurs with plain text and with the `span` of a
-formatter, in Chromium and in Firefox.
-
-The fix that works in the two browsers: remove `vertAlign` from the
-`columnDefaults`, and center the cells with style only:
-
-```css
-.tabulator .tabulator-row .tabulator-cell {
-    align-content: center;
-}
-```
-
-The cell is then a block again. It shows the ellipsis, and a row with a
-`yui-cell-wrap` column still has its other cells in the middle. Three points to
-do with it:
-
-- The selector must reach only the tables of `yui_table_create()`.
-- A formatter that returns a flex box (tags, buttons) needs a look, because
-  `text-overflow` does not cut it.
-- `c_yui_treedb_topic_with_form.js` sets `vertAlign` in some columns, so they
-  have the same defect.
-
----
-
 ## Acknowledged debt (not blocking anything)
 
 - **Focus-trap unit tests use hand-rolled DOM stubs.**  Stubs cover

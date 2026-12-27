@@ -430,6 +430,7 @@ function yui_table_create($host, opts = {})
         release(before);
     }
     HOST_STATE.set($host, state);
+    $host.classList.add("yui-table");       // yui_table.css
 
     const table = new Tabulator($host, {
         layout:         "fitDataFill",
@@ -439,7 +440,7 @@ function yui_table_create($host, opts = {})
          *  in a hidden tab, where it measures 0  */
         renderVertical: "basic",
         autoResize:     false,      // follow_box()
-        columnDefaults: {headerHozAlign: "left", vertAlign: "middle"},
+        columnDefaults: {headerHozAlign: "left"},   // no vertAlign: a flex cell shows no ellipsis
         placeholder:    () => createElement2(
             ["span", {class: "TABLE_EMPTY yui-text-quiet", i18n: "no rows"}, t("no rows")]),
         ...yui_tabulator_lang(t),

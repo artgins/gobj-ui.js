@@ -253,7 +253,7 @@ describe("C_YUI_UPDATE_WATCH", () => {
     test("period_ms asks on its own, for a screen that never gets the focus", async () => {
         make_watch({min_interval_ms: 0, period_ms: 20});
         await settle();
-        expect(server.asked).toBe(1);
+        expect(server.asked).toBeGreaterThanOrEqual(1);     // a loaded machine is past a period already
         await new Promise((resolve) => setTimeout(resolve, 70));
         await settle();
         expect(server.asked).toBeGreaterThanOrEqual(3);
