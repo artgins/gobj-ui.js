@@ -126,6 +126,9 @@ from the DEPLOYED DOM and switch language.**
   vanilla-jsoneditor) — consumers must `resolve.dedupe` them in their vite
   config or module-level singletons render blank.
 - Validate any change with `npm install && npm run build && npm test`.
+- A test that needs a directory makes it with `mkdtempSync(join(tmpdir(), "xx-"))`
+  and deletes nothing. `test/tmp-dir.js` (the `globalSetup` of vitest) points
+  `TMPDIR` to one directory for the run, and deletes it when the run ends.
 
 ## Lessons that cost a bug: G6, touch, toolbars, versions
 

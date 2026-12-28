@@ -2,6 +2,9 @@ import { defineConfig } from "vite";
 import terser from "@rollup/plugin-terser";
 
 export default defineConfig({
+    test: {
+        globalSetup: ["test/tmp-dir.js"]
+    },
     build: {
         lib: {
             entry: "index.js",
