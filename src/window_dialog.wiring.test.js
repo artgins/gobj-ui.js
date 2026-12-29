@@ -235,6 +235,18 @@ describe("a window is a dialog, with a name", () => {
         expect($kind.closest(".WINDOW_TITLE").classList.contains("is-sr-only")).toBe(true);
         expect(!!$c.querySelector(".TEST_TOOLBAR"), "the header of its own is there").toBe(true);
     });
+
+    /*  The row of the title can take several lines on a phone; a header
+     *  of its own is a toolbar, and stays one row that scrolls.  */
+    test("only its own title is in the row that wraps on a phone", () => {
+        const $titled = $of(open_window({title_prefix: "#7"}));
+        const $row = $titled.querySelector(".yui-window-title-row");
+        expect(!!$row, "the row of the title").toBe(true);
+        expect(!!$row.querySelector(".WINDOW_TITLE"), "with the title in it").toBe(true);
+
+        const $tools = $of(open_window({header: ["span", {class: "TEST_TOOLBAR"}, "tools"]}));
+        expect($tools.querySelector(".yui-window-title-row")).toBe(null);
+    });
 });
 
 describe("the focus", () => {

@@ -5797,6 +5797,11 @@ The options are:
 | `focus` | What takes the focus, as in `C_YUI_WINDOW`. `0` is the first control of a form. |
 | `on_close` | The function to call when the window closes. |
 
+On a phone, the window fills the screen and its title is whole (since
+`7.44.0`). `title_prefix` takes as many lines as it needs, and `title` goes below
+it, smaller. This is the title of every `C_YUI_WINDOW` with no `header` of its
+own. A window with its own `header` keeps one line that scrolls sideways.
+
 The function returns the window, a gobj that belongs to `gobj`. Send
 `EV_CLOSE_WINDOW` to close it, and `EV_SHOW` to put it in front of the others.
 

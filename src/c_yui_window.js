@@ -467,6 +467,25 @@ function ensure_window_style()
     .C_YUI_WINDOW.is-mobile-sheet .yui-window-resize { display: none !important; }
     .yui-wc { width: 42px; height: 38px; }
     .yui-wc.wc-max { display: none !important; }
+    /*  The title of a sheet is whole: in as many lines as it needs, the
+     *  kind under what the window is about, smaller. One line that
+     *  scrolls sideways hid the end of a long name.  */
+    .is-mobile-sheet .yui-window-title-row { width: auto !important; }
+    .is-mobile-sheet .yui-window-title {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+    }
+    .is-mobile-sheet .yui-window-title > .icon { grid-row: 1 / span 2; }
+    .is-mobile-sheet .yui-window-title > :not(.icon) { grid-column: 2; }
+    .is-mobile-sheet .yui-window-title > .WINDOW_TITLE_PREFIX + .WINDOW_TITLE_KIND {
+        font-size: 0.8rem;
+        font-weight: var(--bulma-weight-normal) !important;
+    }
+    .is-mobile-sheet .yui-window-title > .WINDOW_TITLE_PREFIX + .WINDOW_TITLE_KIND::before { content: none; }
 }
 `;
     let $style = document.createElement('style');
@@ -763,6 +782,7 @@ function build_ui(gobj)
     let title_id = `yui-window-title-${++__title_seq__}`;
     let $title = build_title_node(gobj, title_id, !!header);
     let $hidden_title = header ? $title : null;
+    let title_row = header ? '' : 'yui-window-title-row';
     if(!header) {
         header = $title;
     }
@@ -905,8 +925,9 @@ function build_ui(gobj)
                      *  OVERFLOWS the scroll viewport above instead of
                      *  wrapping taller.  inline-flex alone didn't: the
                      *  child still inherited the column's constrained
-                     *  width and kept wrapping. */
-                    ['div', {class: '', style: 'width:max-content; display:flex; flex-wrap:nowrap; align-items:center;'}, header]
+                     *  width and kept wrapping.  The title bar's own
+                     *  title does wrap on a phone (title_row). */
+                    ['div', {class: title_row, style: 'width:max-content; display:flex; flex-wrap:nowrap; align-items:center;'}, header]
                 ]],
                 /*  Window controls: pinned top-right, never shrink,
                  *  never wrap, always on top so the click always lands.

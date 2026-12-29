@@ -5,6 +5,25 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.44.0 (2026-12-29)
+
+The title of a window on a phone. The library needs nothing new of gobj-js, and
+the locales of an app need no new key.
+
+- **The title of a `C_YUI_WINDOW` is whole on a phone.** The title was one line
+  that scrolled sideways, and the end of a long name was off the screen. Now a
+  window that fills the screen (`is-mobile-sheet`) shows its `title_prefix` in
+  as many lines as it needs, and its `title` below it, smaller. A short title
+  keeps the height of the header. A window with its own `header` does not
+  change, and neither does a window on a larger screen.
+
+  ```js
+  yui_window_open(gobj, $box, {
+      title_prefix: `${realm} → ${node}`,   // the first lines
+      title:        "update yunos"          // the line below
+  });
+  ```
+
 ## 7.42.3 (2026-12-27)
 
 A number in the title and in the buttons of a confirmation, and a correction of
