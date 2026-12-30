@@ -5,6 +5,22 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## Unreleased
+
+- **A `back` for the page that is on the screen is said in the log.** The `back`
+  of `yui_shell_navigate()` lives in the entry of the browser history that the
+  navigation makes. A navigation to the page that is on the screen makes no
+  entry, and the shell ignored its `back` with no message. Now it logs an ERROR,
+  as it does for a `replace`. A second click on the same control logs nothing,
+  because the entry holds that `back` already.
+
+  ```js
+  // the reader is in "/store/settings" already: the "←" still goes up
+  yui_shell_navigate(shell, "/store/settings", {
+      back: {route: "/store/map/north", text: "North store"}
+  });
+  ```
+
 ## 7.44.0 (2026-12-29)
 
 The title of a window on a phone. The library needs nothing new of gobj-js, and

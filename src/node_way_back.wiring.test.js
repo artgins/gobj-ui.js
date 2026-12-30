@@ -529,6 +529,19 @@ describe("the way back that a navigation declares", () => {
         expect(backbars(shell)).toEqual([UP]);
         expect(problems().join("\n")).toMatch(/is ignored: it has no 'route'/);
     });
+
+    test("one declared for the page on the screen is said, and a second click on the same control is not", async () => {
+        const shell = new_shell();
+        await go("/store/settings");
+        await navigate(shell, "/store/settings", {back: BACK});
+        expect(backbars(shell)).toEqual([UP]);
+        expect(problems().join("\n")).toMatch(/makes no history entry to keep it \(the page is on the screen already\)/);
+        logged.length = 0;
+        await from_record_to_settings(shell);
+        await navigate(shell, "/store/settings", {back: BACK});
+        expect(backbars(shell)).toEqual([TO_RECORD]);
+        expect(problems()).toEqual([]);
+    });
 });
 
 describe("a link whose tail is a page (tail_is_page)", () => {

@@ -76,6 +76,7 @@ import { resolve_route, normalize_route } from "./route_resolver.js";
 import {
     checked_nav_back,
     nav_back_of_state,
+    same_nav_back,
     state_with_nav_back,
 } from "./nav_back.js";
 import { text_node } from "./yui_text.js";
@@ -5062,6 +5063,12 @@ function yui_shell_navigate(shell_gobj, route, opts)
             return;
         }
         /*  Same hash — hashchange won't fire; fall through to mount. */
+        if(back && !same_nav_back(back, nav_back_of_state(window.history.state).back)) {
+            log_error(
+                `C_YUI_SHELL: the navigation to '${route}' declares a 'back' and makes ` +
+                `no history entry to keep it (the page is on the screen already): ignored`
+            );
+        }
     }
     navigate_to(shell_gobj, route);
 }

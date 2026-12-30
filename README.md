@@ -664,11 +664,12 @@ seen*:
     same page by a menu or a link sees the "←" that goes up.
   - It wins over `tail_is_page`.
   - With more than one backbar on the screen, it changes the one nearest to
-    the page. The others go up.
+    the page. The others go up. There is one exception: when a `C_YUI_NODE` tree is
+    the page of a section with `submenu.index`, the backbar of the section goes there too.
   - The tabs and the breadcrumb do not change.
-  - The navigation must be a push, and the shell must have `use_hash`. If not,
-    or if `back` has no `route`, the shell logs an ERROR and navigates without
-    it.
+  - The navigation must be a push to a page that is not on the screen, and the
+    shell must have `use_hash`. If not, or if `back` has no `route`, the shell
+    logs an ERROR and navigates without it.
 
 - **A node hears every event of the navs it projects** (they are its pure
   children). Since `7.25.19` it declares all three, in every state -- a ZONE
