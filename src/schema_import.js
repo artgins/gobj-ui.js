@@ -41,7 +41,7 @@ import {
  *  laid the graph out — an import must not move their boxes.  */
 const TOPIC_FIELDS = [
     "pkey", "pkey2s", "system_flag", "tkey", "topic_version", "system_topic",
-    "main_topic"
+    "main_topic", "history"
 ];
 
 /*  Same for a `cols` record.  */

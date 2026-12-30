@@ -7,8 +7,13 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
-It needs gobj-js after 7.36.0. The locales of an app need no new key.
+It needs gobj-js after 7.36.0. An app that mounts the schema editor needs two new
+keys in its locales: `history topic` and `history with secondary keys`.
 
+- **The schema editor writes the mark of a history.** A topic with `history: true`
+  lets its old files go (`keep_periods` of `C_TRANGER`, SDK 7.45.0). The form of a
+  topic has the mark, and the list shows it. The C literal and the graph of the
+  schema carry it. The validation refuses it on a topic with secondary keys.
 - **Escape closes every registered overlay.** `yui_shell_register_overlay()` takes
   the Escape key too, and not only Back. Before, Escape was another stack, and an
   overlay that did not push a handler there stayed open, with nothing said. An

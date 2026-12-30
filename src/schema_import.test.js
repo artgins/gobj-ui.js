@@ -79,6 +79,16 @@ describe("a schema that is already there", () => {
     });
 });
 
+describe("the marks of a topic", () => {
+    test("a topic that becomes a history is a change of the topic", () => {
+        const incoming = clone(INCOMING);
+        incoming.topics[0].history = true;
+        const plan = plan_import(model_of(), incoming);
+        expect(JSON.stringify(plan)).toContain('"history":true');
+        expect(JSON.stringify(plan_import(model_of(), INCOMING))).not.toContain('"history":true');
+    });
+});
+
 describe("adding a column", () => {
     const incoming = clone(INCOMING);
     incoming.topics[0].cols.email = {header: "Email", fillspace: 15, type: "string",

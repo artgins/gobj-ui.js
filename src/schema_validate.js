@@ -257,6 +257,15 @@ function validate_schema(treedb, options)
         }
     }
 
+    /*  A `history` lets its old files go, and an instance of a topic with
+     *  pkey2s can be in any of them. treedb_open_db logs it and ignores
+     *  the mark.  */
+    for(let topic of treedb.topics) {
+        if(topic.history && !is_empty_value(topic.pkey2s)) {
+            add("error", "history with secondary keys", topic.name, "", "");
+        }
+    }
+
     /*  How many hooks name each fkey column. Both answers are a
      *  finding: NONE and the parent side of the link was renamed or
      *  deleted, so the references are written by nobody; TWO and the

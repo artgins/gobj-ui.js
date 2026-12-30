@@ -1499,6 +1499,10 @@ function render_topics(gobj, $body)
                                 style: "color:#d4a017;",
                                 title: t("main topic"), "data-i18n-title": "main topic"}, "★"]
                     : ["span", {}, ""],
+                topic.history
+                    ? ["span", {class: "SCHEMA_TOPIC_HISTORY tag ml-2",
+                                i18n: "history topic"}, t("history topic")]
+                    : ["span", {}, ""],
                 ambiguous
                     ? ["div", id_attrs, [["code", {}, text_node(topic.id)]]]
                     : ["span", {}, ""]
@@ -2466,6 +2470,14 @@ function open_topic_form(gobj, treedb, topic, changes)
                     ["span", {class: "ml-1", i18n: "main topic"}, t("main topic")]
                 ]]
             ]],
+            /*  Its old files can be deleted (keep_periods of C_TRANGER)  */
+            ["div", {class: "SCHEMA_TOPIC_FORM_HISTORY field mb-3"}, [
+                ["label", {class: "checkbox"}, [
+                    ["input", el_attrs({type: "checkbox", "data-name": "history",
+                               checked: record.history ? "checked" : undefined})],
+                    ["span", {class: "ml-1", i18n: "history topic"}, t("history topic")]
+                ]]
+            ]],
             ["div", {class: "SCHEMA_TOPIC_FORM_ACTIONS is-flex mt-4",
                      style: "gap:.5rem; justify-content:flex-end;"}, [
                 ["button", name_attrs("cancel", {class: "SCHEMA_TOPIC_FORM_CANCEL button", type: "button"}),
@@ -3292,6 +3304,7 @@ function topic_record(gobj, treedb, topic, values)
     record.topic_version = values.topic_version === "" ? 1 : Number(values.topic_version);
     record.system_topic = !!values.system_topic;
     record.main_topic = !!values.main_topic;
+    record.history = !!values.history;
 
     return record;
 }

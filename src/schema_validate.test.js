@@ -138,6 +138,32 @@ describe("the main topic mark", () => {
     });
 });
 
+describe("the history mark", () => {
+    test("on a topic with no secondary keys, says nothing", () => {
+        const t = schema();
+        t.topics[1].history = true;
+        expect(codes(validate_schema(t))).not.toContain("history with secondary keys");
+    });
+
+    test("on a topic with secondary keys", () => {
+        const t = schema();
+        t.topics[1].history = true;
+        t.topics[1].pkey2s = "version";
+        const f = validate_schema(t);
+        expect(f.find((x) => x.code === "history with secondary keys").topic).toBe("users");
+        expect(has_errors(f)).toBe(true);
+    });
+
+    test("the model reads the mark from the record", () => {
+        const model = build_schema_model({
+            treedbs: [{id: "db"}],
+            topics:  [{id: "db.a", value: "a", history: true, treedbs: ["treedbs^db^topics"]}],
+            cols:    [],
+        });
+        expect(model.treedbs[0].topics[0].history).toBe(true);
+    });
+});
+
 describe("the link does nothing, and the write succeeded", () => {
     test("a hook with no mapping", () => {
         expect(codes(validate_schema(schema({hook: null})))).toContain("hook has no mapping");

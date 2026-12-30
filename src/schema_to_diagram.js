@@ -19,7 +19,7 @@
  *
  *      The input is the schema as its literal holds it (what
  *      schema_to_json() answers, or the parsed literal itself):
- *          {id, schema_version, topics: [{id, pkey2s, tkey, main_topic,
+ *          {id, schema_version, topics: [{id, pkey2s, tkey, main_topic, history,
  *                                         cols: {name: {type, flag, hook}}}]}
  *
  *          Copyright (c) 2026, ArtGins.
@@ -174,7 +174,8 @@ function schema_to_diagram(schema)
         for(let row of rows) {
             inner = Math.max(inner, row.text.length + 2);
         }
-        let title = topic.id + (topic.main_topic ? "  (main_topic)" : "");
+        let title = topic.id + (topic.main_topic ? "  (main_topic)" : "") +
+            (topic.history ? "  (history)" : "");
         inner = Math.max(inner, title.length);
         boxes.push({topic: topic, title: title, rows: rows});
     }

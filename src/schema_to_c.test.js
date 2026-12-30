@@ -130,6 +130,27 @@ describe("schema_to_json", () => {
             .toEqual(["header", "fillspace", "type", "flag"]);
     });
 
+    test("the mark of a history goes in the literal and in the graph", () => {
+        const model = build_schema_model({
+            treedbs: [{id: "treedb_sample", schema_version: 4}],
+            topics: [
+                {id: "treedb_sample.logins", value: "logins", order: 1, pkey: "id",
+                 system_flag: "sf_string_key", topic_version: 1, history: true,
+                 treedbs: ["treedbs^treedb_sample^topics"]},
+            ],
+            cols: [
+                {id: "treedb_sample.logins.id", value: "id", order: 1, header: "Id",
+                 fillspace: 20, type: "string", flag: ["persistent"],
+                 topics: ["topics^treedb_sample.logins^cols"]},
+            ],
+        });
+        expect(schema_to_json(model.treedbs[0]).topics[0].history).toBe(true);
+        expect(json.topics[0].history).toBeFalsy();
+        const file = schema_to_c(model.treedbs[0]);
+        expect(file).toContain("logins  (history)");
+        expect(file).toContain("'history': true,");
+    });
+
     test("no treedb is null, not a throw", () => {
         expect(schema_to_json(null)).toBe(null);
     });
