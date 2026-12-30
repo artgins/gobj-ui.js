@@ -982,6 +982,7 @@ function render_self(gobj)
             priv.$body.appendChild($slot);
         }
     }
+    priv.content_on_screen = !!view;
 
     render_path(gobj, priv.$chrome);
 

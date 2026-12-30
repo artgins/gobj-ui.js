@@ -13,7 +13,8 @@ It needs gobj-js after 7.36.0. The locales of an app need no new key.
   the Escape key too, and not only Back. Before, Escape was another stack, and an
   overlay that did not push a handler there stayed open, with nothing said. An
   overlay that pushes its own handler after the call keeps it. One that hears the
-  key itself says `{escape: false}`. With `use_hash` off, the call now returns an
+  key itself, or that pushes its handler before the call, says `{escape: false}`:
+  if it does not, the one of the shell is on top of its own. With `use_hash` off, the call now returns an
   overlay, so that Escape closes it. Test: `shell_overlay_escape.wiring.test.js`.
 - **A view knows when it leaves the screen.** `EV_VIEW_HIDDEN` goes to a view that
   the shell or a `C_YUI_NODE` hides, if the view declares it. And

@@ -36,7 +36,7 @@ Object.defineProperty(FakeElement.prototype, "isConnected", {
 const {
     SDATA, SDATA_END, data_type_t, gclass_create, gobj_write_attr,
     gobj_start_up, gobj_create_yuno, gobj_create, gobj_create_service,
-    gobj_start, gobj_stop, gobj_destroy, gobj_is_running, gobj_name,
+    gobj_start, gobj_stop, gobj_destroy, gobj_is_running, gobj_name, gobj_send_event,
     set_log_callback,
 } = await import("@yuneta/gobj-js");
 const {register_c_yui_shell, yui_shell_navigate, yui_shell_view_is_shown} = await import("./c_yui_shell.js");
@@ -328,6 +328,23 @@ describe("EV_VIEW_HIDDEN", () => {
         yui_shell_navigate(shell, "/kept");
         expect(hidden.length).toBe(3);
         expect(errors()).toEqual([]);
+    });
+
+    test("a node whose child is removed shows its content, and tells it when it leaves the path", () => {
+        /*  With no shell nobody sends it the new route: it shows itself  */
+        const tree = gobj_create(`lone_tree_${++seq}`, "C_YUI_NODE", {
+            node_id: "tree", base_route: "/tree",
+            content: {gclass: "C_TEST_SHOWN_VIEW", kw: {}},
+            children: [{id: "acc", label: "acc", content: {gclass: "C_TEST_SHOWN_VIEW", kw: {}}}]
+        }, yuno);
+        gobj_start(tree);
+        alive.push(tree);
+        gobj_send_event(tree, "EV_ACTIVATE", {subpath: "acc"}, yuno);
+        gobj_send_event(tree, "EV_REMOVE_NODE", {node_id: "acc"}, tree);
+        hidden.length = 0;      // of the one that was removed
+        gobj_send_event(tree, "EV_DEACTIVATE", {}, yuno);
+        expect(hidden.map((h) => h.kw.route)).toEqual(["/tree"]);
+        expect(errors()).toEqual(["C_YUI_NODE: no shell — the tree cannot route"]);
     });
 
     test("C_YUI_SERVICE_VIEW hands it on, in the shell and in a node", () => {
