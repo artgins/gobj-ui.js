@@ -19,6 +19,12 @@ Published as `@yuneta/gobj-ui`. Built on top of [`@yuneta/gobj-js`](https://gith
 > `^1.6.32`, `vanilla-jsoneditor` `^3.13.1`. The notices below say when and why
 > each floor moved; the list above is what a consumer must meet now.
 >
+> **Browsers:** a browser of 2024 or later shows everything as designed. The
+> newest thing that the styles use is the vertical centering of a cell of a
+> table: Chrome 123, Firefox 125 and Safari 17.4. The `:has()` of the styles
+> asks for Firefox 121. In an older browser everything works and only the look
+> changes: the text of a table row is not centered in its height.
+>
 > **BREAKING (7.31.0):** the peer floor of `i18next` rose to `^27.1.1` (and
 > `@yuneta/gobj-js` to `^7.30.0`). A consumer locked on i18next 26 gets
 > `ERESOLVE`: raise both in the same change. See the CHANGELOG entry.
@@ -813,7 +819,8 @@ node sends it, with kw `{route}`, when it comes back to that content. That also
 covers the whole tree shown again by the shell, because every node on the path
 comes back with the shell's route change, so the node itself does not declare
 `EV_VIEW_SHOWN` and the shell does not tell the tree a second time (7.27.30+).
-Once per showing (SHELL.md §4).
+Once per showing (SHELL.md §4). A content that leaves the screen gets
+`EV_VIEW_HIDDEN` in the same way, if it declares it (after 7.44.0).
 
 **The tree is a contract, not runtime state.** Once published, a node's path
 is a url a client may have bookmarked, scripted, or been sold as another door
@@ -1361,11 +1368,11 @@ Three things this cost, worth knowing before composing any message from keys:
   `7.42.3`).
 - `createElement2` **trims text nodes**, so a `["span", {}, " "]` separator
   vanishes and the question reads "BorrarDeveloper". Space with CSS.
-- a **counted** word carries no `i18n` attribute: `yui_shell_show_modal` calls
-  `refresh_language()` on the dialog's content, which re-translates from the
-  key alone — without the count — and puts the plural back over the singular.
-  Nothing is lost, because a dialog with a backdrop never sees a language
-  change.
+- a **counted** word carries its count beside its key, `data-i18n-count`:
+  `yui_shell_show_modal` calls `refresh_language()` on the dialog's content,
+  which re-translates from the key — and with the key alone it puts the plural
+  back over the singular. (Up to `7.44.0` a counted word carried no key, and only
+  a new render changed its language.)
 
 ### Editing a topic table in place
 
@@ -5865,7 +5872,9 @@ function make_columns()
 ```
 
 - **New rows keep the place of the reader.** `yui_table_set_data()` replaces the
-  rows. The filters, the page and the scroll stay.
+  rows. The filters, the page and the scroll stay. The focus of the keyboard stays
+  too, in the same control of the row with the same `index`, also when the table
+  takes a new size (after `7.44.0`).
 - **The table takes the size of its box.** It does so in a window that the
   reader resizes, and in a tab that was hidden. With `max_height`, the table is
   as tall as its rows, up to that height.
@@ -6400,7 +6409,7 @@ there.
 
 Passing a string through `t()` is **not** enough. `refresh_language()` only
 re-translates a node that **carries its key**, so anything a view composed with
-`t()` at render time stays in the old language for the rest of its life. Three
+`t()` at render time stays in the old language for the rest of its life. The
 shapes, and the fix for each:
 
 | Shape | Symptom | Fix |
@@ -6408,6 +6417,7 @@ shapes, and the fix for each:
 | Text built with `t()` | never changes language | `i18n` / `data-i18n` on the element (`["span", {i18n: "rows"}, t("rows")]`) |
 | A composed string (`` `${key} · ${t(mode)}` ``) | carries no key at all | split it: the translatable halves get their own key. (Note `createElement2` **trims** text nodes — space a `·` separator with CSS, not with spaces.) |
 | `title` / `aria-label` set with `t()` | tooltip stuck in the old language | `data-i18n-title` / `data-i18n-aria-label` |
+| A counted word (`t("files", {count: n})`) | with its key alone, *"1 files"* after a language change | the count beside the key: `["span", {i18n: "files", "data-i18n-count": n}, t("files", {count: n})]` (gobj-js after `7.36.0`) |
 | Anything a WIDGET renders (a Tabulator header, its paginator, a formatter; the innerHTML of a G6 node) | drawn once; no attribute reaches it | subscribe to the shell and re-render (below). For a graph whose cards are innerHTML — the gobj tree — re-rendering means REBUILDING the graph: nothing walks inside a G6 canvas |
 | DOM built AFTER start up (a node's strips, a dropdown panel) | renders the raw key — indistinguishable from a MISSING key | `yui_shell_translate(shell, $el)` right after building it (below) |
 
@@ -6511,6 +6521,40 @@ properties whose value is a key, and properties whose value is a list of keys
     "array_keys": ["welcome_features"]
 }
 ```
+
+An app that names its controls through **a function of its own** declares that
+function there too (`key_functions`, after `7.44.0`): the file that defines it,
+its name, and the positions where a key goes, written as in
+`I18N_KEY_FUNCTIONS` (`"0"` is the first argument, `"1.title"` the `title` of an
+object given as the second one, `"1.items[].label"` the `label` of each element
+of its `items`).
+
+```json
+"validate-locales": {
+    "key_functions": {
+        "src/named.js": {"named": ["0"], "named_for": ["1"]}
+    }
+}
+```
+
+```js
+// src/named.js
+export function named(key)
+{
+    return {title: t(key), "data-i18n-title": key,
+            "aria-label": t(key), "data-i18n-aria-label": key};
+}
+
+// src/c_player.js
+["button", {class: "PLAYER_CLOSE button", ...named("close")}, …]
+```
+
+The check then asks the locales for `close`, and it holds each call to the rule
+of the library's functions (a literal, a const, or a marked value). In the
+function itself, what it hands on needs no marker. A file that the check does
+not read, a function that no source calls, and a position that the function does
+not hand to `t()` or to a `data-i18n*` attribute are violations, because each one
+would turn the check off.
 
 Plurals are compared by language (since `7.26.26`): `songs_one` /
 `songs_few` / `songs_many` / `songs_other` are one key, and each locale must

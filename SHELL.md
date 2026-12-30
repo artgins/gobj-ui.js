@@ -683,6 +683,34 @@ the shell does not send it a second one (7.27.30+; up to 7.27.29 the content
 was told twice, and a view busy with the first read took the second as an
 action in progress). Either way the event arrives once per showing.
 
+**A view that leaves the screen is told so: `EV_VIEW_HIDDEN`** (after 7.44.0).
+A `keep_alive` view stays subscribed to what feeds it while it is hidden, and a
+view that draws again there works for nobody, and can lose its focus and its
+scroll. It declares `EV_VIEW_HIDDEN`, or it asks
+`yui_shell_view_is_shown(gobj)` before it draws. The event has the rules of
+`EV_VIEW_SHOWN`: after `EV_ROUTE_CHANGED`, only to a view that declares it,
+handed on by `C_YUI_SERVICE_VIEW`, and sent to the content of a `C_YUI_NODE`
+tree by its node. A view that the shell destroys (`lazy_destroy`) is not told.
+
+```js
+import {yui_shell_view_is_shown} from "@yuneta/gobj-ui";
+
+function ac_new_data(gobj, event, kw, src)
+{
+    gobj.priv.data = kw.data;
+    if(yui_shell_view_is_shown(gobj)) {
+        draw(gobj);         // hidden: EV_VIEW_SHOWN draws it
+    }
+    return 0;
+}
+
+["ST_READY", [
+    ["EV_NEW_DATA",     ac_new_data,    null],
+    ["EV_VIEW_SHOWN",   ac_draw,        null],
+    ["EV_VIEW_HIDDEN",  ac_stop_player, null]      // kw: {route, base}
+]]
+```
+
 ---
 
 ## 5. Navigation
@@ -734,7 +762,8 @@ action in progress). Either way the event arrives once per showing.
   surfaces and opt out (attr `back_dismissable`, default `true`).
   Overlays register via `yui_shell_register_overlay(shell, close_fn)`
   and retire via `yui_shell_overlay_dismissed(shell, handle)` — the
-  built-in modal/window helpers do this for you.
+  built-in modal/window helpers do this for you. The same call takes
+  Escape (after 7.44.0), see §11 "Public API (for custom overlays)".
 
 ---
 
@@ -1344,6 +1373,28 @@ guarantees the focus-trap and stack stay in sync regardless of
 which path closed the drawer.
 
 ### Public API (for custom overlays)
+
+A dialog of your own needs one call. Back **and** Escape close it:
+
+```js
+import { yui_shell_register_overlay, yui_shell_overlay_dismissed } from "@yuneta/gobj-ui";
+
+let overlay = yui_shell_register_overlay(shell, close_card);
+
+function close_card()       // Back, Escape, and the ✕ of the card
+{
+    $card.remove();
+    yui_shell_overlay_dismissed(shell, overlay);
+}
+```
+
+Up to gobj-ui 7.44.0 this call took only Back. An overlay that did not push a
+handler of Escape stayed open at every Escape, with nothing said. An overlay
+that hears the key itself says `{escape: false}` in the third argument. One that
+pushes its own handler **after** this call keeps it: the last one runs first.
+
+The stack of Escape itself is for what has no entry in the history, or for a
+handler that can refuse to close:
 
 ```js
 import { yui_shell_push_escape, yui_shell_pop_escape } from "@yuneta/gobj-ui";

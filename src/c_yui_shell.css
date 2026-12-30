@@ -940,6 +940,25 @@ textarea::placeholder {
     .yui-dialog-x {
         display: none;
     }
+    /*  The title is whole, as the one of a window: in as many lines as it
+     *  needs, the kind under what the dialog is about, smaller.  */
+    .yui-dialog-title {
+        overflow: visible;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+    }
+    .yui-dialog-title > .MODAL_TITLE_PREFIX,
+    .yui-dialog-title > .MODAL_TITLE_KIND {
+        display: block;
+    }
+    .yui-dialog-title > .MODAL_TITLE_PREFIX + .MODAL_TITLE_KIND {
+        font-size: 0.8rem;
+        font-weight: 400;
+    }
+    .yui-dialog-title > .MODAL_TITLE_PREFIX + .MODAL_TITLE_KIND::before {
+        content: none;
+    }
 }
 
 /*  Moved from c_yui_main.css (2.6.1): mobile Bulma columns edge-to-edge.

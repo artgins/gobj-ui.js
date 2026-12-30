@@ -256,6 +256,51 @@ describe("new rows", () => {
     });
 });
 
+describe("the focus of the keyboard", () => {
+    const with_button = () => [
+        ...columns(),
+        {field: "act", title: "act", headerFilter: false, formatter: () => createElement2(["div", {}, [
+            ["button", {class: "FIRST", type: "button"}, "one"],
+            ["button", {class: "SECOND", type: "button"}, "two"]
+        ]])}
+    ];
+    const row_of = (table, id) => table.getRows("active").find((row) => row.getIndex() === id).getElement();
+    const with_rows = {on_row: () => {}, columns: with_button};
+
+    test("stays on its row, and on its button, when the rows are replaced", async () => {
+        const {table} = await build(with_rows);
+        row_of(table, 2).focus();
+        const $old = document.activeElement;
+        expect($old).toBe(row_of(table, 2));
+        yui_table_set_data(table, [{...ROWS[2]}, {...ROWS[1]}, {...ROWS[0]}]);
+        await turn();
+        expect($old.isConnected).toBe(false);
+        expect(document.activeElement).toBe(row_of(table, 2));
+
+        row_of(table, 3).querySelector(".SECOND").focus();
+        yui_table_set_data(table, ROWS.map((row) => ({...row})));
+        await turn();
+        expect(document.activeElement).toBe(row_of(table, 3).querySelector(".SECOND"));
+    });
+    test("goes nowhere when its row is gone, and is not taken from where the reader is", async () => {
+        const {table} = await build(with_rows);
+        row_of(table, 2).focus();
+        yui_table_set_data(table, [{...ROWS[0]}]);
+        await turn();
+        expect(document.activeElement).toBe(document.body);
+        yui_table_set_data(table, ROWS.map((row) => ({...row})));
+        await turn();
+        expect(document.activeElement).toBe(document.body);
+
+        const $box = document.body.appendChild(document.createElement("input"));
+        row_of(table, 2).focus();
+        yui_table_set_data(table, ROWS.map((row) => ({...row})));
+        $box.focus();
+        await turn();
+        expect(document.activeElement).toBe($box);
+    });
+});
+
 test("a row that a filter or another page draws first has one height, in all its cells", async () => {
     /*  A cell is as high as its text, once it is in the document  */
     const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");

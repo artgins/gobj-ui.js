@@ -5084,15 +5084,11 @@ function build_delete_question(gobj, records)
             ["strong", {}, String(impact.children)],
             /*  `count` picks the singular: i18next looks for the `_one`
              *  variant and falls back to the base key for the plural, so the
-             *  validator still sees a key it can find.
-             *
-             *  And NO `i18n` attribute on a counted word: refresh_language()
-             *  re-translates whatever carries one, calling t() WITHOUT the
-             *  count — which put the plural straight back over the singular.
-             *  A counted word cannot be re-translated from its key alone.
-             *  Nothing is lost: this is a MODAL, and a dialog with a backdrop
-             *  never sees a language change — the button is behind it. */
-            ["span", {},
+             *  validator still sees a key it can find.  The count goes beside
+             *  the key, or refresh_language() puts the plural over the
+             *  singular.  */
+            ["span", {i18n: "children will be unlinked, not deleted",
+                      "data-i18n-count": impact.children},
                 t("children will be unlinked, not deleted", {count: impact.children})]
         ]]);
     }
@@ -5100,7 +5096,8 @@ function build_delete_question(gobj, records)
         lines.push(["p", {class: "DELETE_ASK_PARENTS", style: ROW}, [
             ["span", {i18n: "it will be detached from"}, t("it will be detached from")],
             ["strong", {}, String(impact.parents)],
-            ["span", {}, t("parents", {count: impact.parents})]
+            ["span", {i18n: "parents", "data-i18n-count": impact.parents},
+                t("parents", {count: impact.parents})]
         ]]);
     }
 

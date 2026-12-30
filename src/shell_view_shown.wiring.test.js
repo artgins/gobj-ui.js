@@ -5,7 +5,9 @@
  *      (`keep_alive`) is told so, if it declares the event, and
  *      C_YUI_SERVICE_VIEW hands it on to the view it hosts. A
  *      C_YUI_NODE tree tells the content on screen once, from its own
- *      route change, and the shell does not tell it again.
+ *      route change, and the shell does not tell it again. EV_VIEW_HIDDEN
+ *      is the same when the view leaves the screen, and
+ *      yui_shell_view_is_shown() answers at any moment.
  *
  *      Driven through the real C_YUI_SHELL on a document double.
  *
@@ -13,9 +15,23 @@
  *          All Rights Reserved.
  ***********************************************************************/
 import {describe, test, expect, beforeAll, beforeEach, afterEach} from "vitest";
-import {install_dom_double} from "../test/dom_double.js";
+import {install_dom_double, FakeElement} from "../test/dom_double.js";
 
 install_dom_double();
+
+Object.defineProperty(FakeElement.prototype, "isConnected", {
+    configurable: true,
+    get() {
+        let n = this;
+        while(n) {
+            if(n === document.documentElement) {
+                return true;
+            }
+            n = n.parentNode;
+        }
+        return false;
+    }
+});
 
 const {
     SDATA, SDATA_END, data_type_t, gclass_create, gobj_write_attr,
@@ -23,7 +39,7 @@ const {
     gobj_start, gobj_stop, gobj_destroy, gobj_is_running, gobj_name,
     set_log_callback,
 } = await import("@yuneta/gobj-js");
-const {register_c_yui_shell, yui_shell_navigate} = await import("./c_yui_shell.js");
+const {register_c_yui_shell, yui_shell_navigate, yui_shell_view_is_shown} = await import("./c_yui_shell.js");
 const {register_c_yui_service_view} = await import("./c_yui_service_view.js");
 const {register_c_yui_node} = await import("./c_yui_node.js");
 const {register_c_yui_nav} = await import("./c_yui_nav.js");
@@ -31,6 +47,8 @@ const {register_c_yui_nav} = await import("./c_yui_nav.js");
 const logged = [];
 const alive = [];
 const shown = [];       /*  {name, kw} per EV_VIEW_SHOWN received  */
+const hidden = [];      /*  the same per EV_VIEW_HIDDEN  */
+const views = {};       /*  name -> the last C_TEST_SHOWN_VIEW made with it  */
 let yuno = null;
 let seq = 0;
 
@@ -51,15 +69,20 @@ beforeAll(async () => {
     const gmt = {
         mt_create: (gobj) => {
             gobj_write_attr(gobj, "$container", document.createElement("div"));
+            views[gobj_name(gobj)] = gobj;
         }
     };
     /*  A view that reads its data when created, and again when shown  */
     gclass_create(
         "C_TEST_SHOWN_VIEW",
-        [["EV_VIEW_SHOWN", 0]],
+        [["EV_VIEW_SHOWN", 0], ["EV_VIEW_HIDDEN", 0]],
         [["ST_IDLE", [
             ["EV_VIEW_SHOWN", (gobj, event, kw) => {
                 shown.push({name: gobj_name(gobj), kw: kw});
+                return 0;
+            }, null],
+            ["EV_VIEW_HIDDEN", (gobj, event, kw) => {
+                hidden.push({name: gobj_name(gobj), kw: kw});
                 return 0;
             }, null]
         ]]],
@@ -80,6 +103,7 @@ beforeAll(async () => {
 beforeEach(() => {
     logged.length = 0;
     shown.length = 0;
+    hidden.length = 0;
 });
 
 afterEach(() => {
@@ -258,5 +282,78 @@ describe("EV_VIEW_SHOWN", () => {
         yui_shell_navigate(shell, "/hosted");
         expect(shown.filter((s) => s.name === "#hosted_view").length).toBe(1);
         expect(errors()).toEqual([]);
+    });
+});
+
+describe("EV_VIEW_HIDDEN", () => {
+    /*  The shell starts at its default route, `/kept`: that view leaves the
+     *  screen at the first navigation, and it is told  */
+    function shell_at(route)
+    {
+        const shell = new_shell();
+        yui_shell_navigate(shell, route);
+        expect(hidden.map((h) => h.name)).toEqual(["kept_view"]);
+        hidden.length = 0;
+        return shell;
+    }
+
+    test("a keep_alive view is told each time it leaves the screen, once", () => {
+        const shell = new_shell();
+        yui_shell_navigate(shell, "/kept");
+        yui_shell_navigate(shell, "/kept/table");
+        expect(hidden).toEqual([]);
+        yui_shell_navigate(shell, "/plain");
+        yui_shell_navigate(shell, "/tree");
+        yui_shell_navigate(shell, "/kept");
+        yui_shell_navigate(shell, "/plain");
+        expect(hidden.filter((h) => h.name === "kept_view").map((h) => h.kw.base)).toEqual(["/kept", "/kept"]);
+        expect(errors()).toEqual([]);
+    });
+
+    test("a lazy_destroy view is destroyed, not told", () => {
+        const shell = shell_at("/gone");
+        yui_shell_navigate(shell, "/plain");
+        expect(hidden).toEqual([]);
+        expect(errors()).toEqual([]);
+    });
+
+    test("a node tells its content when a child takes its place, and when the tree is hidden", () => {
+        const shell = shell_at("/tree");
+        yui_shell_navigate(shell, "/tree/acc");
+        expect(hidden.map((h) => h.kw.route)).toEqual(["/tree"]);
+        yui_shell_navigate(shell, "/tree/deep/leaf");
+        expect(hidden.map((h) => h.kw.route)).toEqual(["/tree", "/tree/acc"]);
+        yui_shell_navigate(shell, "/plain");
+        expect(hidden.map((h) => h.kw.route)).toEqual(["/tree", "/tree/acc", "/tree/deep/leaf"]);
+        yui_shell_navigate(shell, "/kept");
+        expect(hidden.length).toBe(3);
+        expect(errors()).toEqual([]);
+    });
+
+    test("C_YUI_SERVICE_VIEW hands it on, in the shell and in a node", () => {
+        const shell = shell_at("/hosted");
+        yui_shell_navigate(shell, "/tree/svc");
+        yui_shell_navigate(shell, "/plain");
+        expect(hidden.map((h) => h.name)).toEqual(["#hosted_view", "#tree_svc_view"]);
+        expect(errors()).toEqual([]);
+    });
+});
+
+describe("yui_shell_view_is_shown()", () => {
+    test("says it of a view of the shell and of a content of a node", () => {
+        const shell = new_shell();
+        yui_shell_navigate(shell, "/kept");
+        const kept = views.kept_view;
+        expect(yui_shell_view_is_shown(kept)).toBe(true);
+        yui_shell_navigate(shell, "/tree/svc");
+        expect(yui_shell_view_is_shown(kept)).toBe(false);
+        const svc = views["#tree_svc_view"];
+        expect(yui_shell_view_is_shown(svc)).toBe(true);
+        yui_shell_navigate(shell, "/tree");
+        expect(yui_shell_view_is_shown(svc)).toBe(false);       // out of the node's body
+        yui_shell_navigate(shell, "/tree/svc");
+        yui_shell_navigate(shell, "/kept");
+        expect(yui_shell_view_is_shown(svc)).toBe(false);       // the whole tree is hidden
+        expect(yui_shell_view_is_shown(kept)).toBe(true);
     });
 });

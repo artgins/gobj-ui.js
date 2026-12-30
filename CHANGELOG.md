@@ -7,6 +7,51 @@ stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 
 ## Unreleased
 
+It needs gobj-js after 7.36.0. The locales of an app need no new key.
+
+- **Escape closes every registered overlay.** `yui_shell_register_overlay()` takes
+  the Escape key too, and not only Back. Before, Escape was another stack, and an
+  overlay that did not push a handler there stayed open, with nothing said. An
+  overlay that pushes its own handler after the call keeps it. One that hears the
+  key itself says `{escape: false}`. With `use_hash` off, the call now returns an
+  overlay, so that Escape closes it. Test: `shell_overlay_escape.wiring.test.js`.
+- **A view knows when it leaves the screen.** `EV_VIEW_HIDDEN` goes to a view that
+  the shell or a `C_YUI_NODE` hides, if the view declares it. And
+  `yui_shell_view_is_shown(gobj)` says at any moment if a view is on the screen, so
+  that a hidden view that gets its data does not draw. Test:
+  `shell_view_shown.wiring.test.js`.
+
+  ```js
+  if(yui_shell_view_is_shown(gobj)) {
+      draw(gobj);         // hidden: EV_VIEW_SHOWN draws it
+  }
+  ```
+- **A table keeps the focus of the keyboard.** `yui_table_set_data()` draws the
+  rows again, and the focus in a row, or in a button of a cell, went to the page.
+  Now the same control of the same row takes it back, also when the table takes a
+  new size. Test: `yui_table.wiring.test.js`.
+- **The title of a dialog is whole on a phone.** A long title of
+  `yui_shell_show_modal()` ended in an ellipsis. Now it takes the lines that it
+  needs, as the title of a window does.
+- **A counted word changes language in place.** "3 instances" of the gclass window,
+  and the two lines of the question that deletes a record, carry their number in
+  `data-i18n-count`, which gobj-js reads.
+- **The developer window has the traces of the app.** Each gclass that declares
+  trace levels of its own (`s_user_trace_level`) has a row with a button for each
+  level. The button uses the yuno's `set-gclass-trace`, so the level stays after a
+  reload. An app that drew these buttons in a view of its own can delete them.
+  Test: `yui_dev_gclass_traces.test.js`.
+- **`validate-locales` follows the functions of an app that take a key.** The app
+  names them in its `package.json`, with the positions where a key goes. A call
+  is then held to the rule of the functions of the library, and a wrong name or a
+  wrong position fails.
+
+  ```json
+  "validate-locales": {
+      "key_functions": {"src/named.js": {"named": ["0"], "named_for": ["1"]}}
+  }
+  ```
+- The README says which browsers show everything as designed.
 - **A `back` for the page that is on the screen is said in the log.** The `back`
   of `yui_shell_navigate()` lives in the entry of the browser history that the
   navigation makes. A navigation to the page that is on the screen makes no

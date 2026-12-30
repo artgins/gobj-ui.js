@@ -46,6 +46,7 @@ import {
     refresh_language,
     is_gobj,
     gobj_has_event,
+    gobj_has_attr,
     gobj_short_name,
     gobj_is_destroying,
     gobj_post_event,
@@ -576,6 +577,7 @@ function mt_start(gobj)
                 return;
             }
             p.overlay_stack.pop();
+            forget_overlay_escape(gobj, top);
             try {
                 top.close();
             } catch(e) {
@@ -2049,6 +2051,13 @@ function navigate_to(gobj, route, depth, no_drain)
         back: priv.nav_back
     });
 
+    /*  The view that left the screen, if it is still alive  */
+    let hidden = (prev_route && prev_route !== matched_route && stage.active_route !== prev_route) ?
+        stage.items[prev_route] : null;
+    if(hidden && gobj_has_event(hidden, "EV_VIEW_HIDDEN")) {
+        gobj_send_event(hidden, "EV_VIEW_HIDDEN", {route: prev_route, base: prev_route}, gobj);
+    }
+
     /*  A `keep_alive` (or `eager`) view is hidden on exit, not destroyed,
      *  so it keeps what it had -- a camera, a scroll, a half-filled form --
      *  and also the data it read when it was created. A view that reads
@@ -3479,6 +3488,7 @@ function drain_overlays(gobj)
             kept.unshift(entry);
             continue;
         }
+        forget_overlay_escape(gobj, entry);
         try {
             entry.close();
         } catch(e) {
@@ -3513,8 +3523,19 @@ let __overlay_seq__ = Date.now() * 1000;
 function push_overlay_history(gobj, close, opts)
 {
     let priv = gobj.priv;
-    if(!priv || !priv.overlay_stack || !gobj_read_attr(gobj, "use_hash")) {
+    if(!priv || !priv.overlay_stack) {
         return null;
+    }
+    let with_escape = !(opts && opts.escape === false);
+    if(!gobj_read_attr(gobj, "use_hash")) {
+        if(!with_escape) {
+            return null;
+        }
+        /*  No history: Escape alone closes it, and the entry is only what
+         *  overlay_dismissed() takes back.  */
+        let entry = { id: ++__overlay_seq__, close: close, no_marker: true };
+        take_overlay_escape(gobj, entry);
+        return entry;
     }
     /*  `hash` = the hash the marker entry lives on (pushState with no URL
      *  keeps the current one).  The popstate handler needs it to tell a
@@ -3530,6 +3551,9 @@ function push_overlay_history(gobj, close, opts)
                    *  dock-managed window registers no overlay at all. */
                   keep_on_navigate: !!(opts && opts.keep_on_navigate) };
     priv.overlay_stack.push(entry);
+    if(with_escape) {
+        take_overlay_escape(gobj, entry);
+    }
 
     /*  A history.back() of ours still in flight (an overlay closed by a
      *  button, and this one opened in the same turn: a window that takes
@@ -3543,10 +3567,34 @@ function push_overlay_history(gobj, close, opts)
         priv.pending_markers.push(entry);
         return entry;
     }
-    if(!push_overlay_marker(gobj, entry)) {
+    if(!push_overlay_marker(gobj, entry) && !with_escape) {
         return null;    // Error already logged
     }
     return entry;
+}
+
+/************************************************************
+ *  Escape closes a registered overlay as Back does: its marker
+ *  is retired first, so `close` finds its entry gone, as after
+ *  a Back. An owner that pushed an Escape handler of its own
+ *  after registering is above this one in the chain, and its
+ *  handler is the one that runs.
+ ************************************************************/
+function take_overlay_escape(gobj, entry)
+{
+    entry.escape = () => {
+        overlay_dismissed(gobj, entry);
+        entry.close();
+    };
+    push_escape(gobj, "overlay", entry.escape);
+}
+
+function forget_overlay_escape(gobj, entry)
+{
+    if(entry.escape) {
+        pop_escape(gobj, entry.escape);
+        entry.escape = null;
+    }
 }
 
 function push_overlay_marker(gobj, entry)
@@ -3772,6 +3820,7 @@ function overlay_dismissed(gobj, entry)
      *  works on a COPY, and an entry whose owner an earlier close of the
      *  same drain already took down must not be closed a second time. */
     entry.dismissed = true;
+    forget_overlay_escape(gobj, entry);
     let idx = priv.overlay_stack.indexOf(entry);
     if(idx < 0) {
         /*  Already removed by the popstate handler (closed via Back). */
@@ -4864,6 +4913,26 @@ function yui_shell_of(gobj)
 }
 
 /************************************************************
+ *  Is the view of `gobj` on the screen of the shell? `gobj` is
+ *  the view, or a gobj inside it: the first `$container` up the
+ *  tree answers. A view that is hidden (`keep_alive`), that a
+ *  node took out of its body, or that is not mounted yet, is
+ *  not. A view that is fed while hidden asks it before it draws:
+ *
+ *      if(!yui_shell_view_is_shown(gobj)) {
+ *          return 0;       // EV_VIEW_SHOWN draws it
+ *      }
+ ************************************************************/
+function yui_shell_view_is_shown(gobj)
+{
+    let $c = null;
+    for(let g = gobj; g && !$c; g = gobj_parent(g)) {
+        $c = gobj_has_attr(g, "$container") ? gobj_read_attr(g, "$container") : null;
+    }
+    return !!$c && $c.isConnected && !$c.closest(".is-hidden");
+}
+
+/************************************************************
  *  The DOM of a zone, for whoever projects into the space.
  *
  *  The shell owns the space; a root C_YUI_NODE that projects its
@@ -5199,16 +5268,22 @@ function yui_shell_escape_order(shell_gobj)
     return priv.escape_stack[priv.escape_stack.length - 1].seq;
 }
 
-/*  Overlay history integration — public API for overlays the shell does
- *  not own (modals from shell_modals.js, floating C_YUI_WINDOW popups).
+/*  Back and Escape — public API for overlays the shell does not own
+ *  (modals from shell_modals.js, floating C_YUI_WINDOW popups).
  *
  *      let overlay = yui_shell_register_overlay(shell, close_fn);
- *      // ... when the overlay closes by ANY non-Back path, also call:
+ *      // ... when the overlay closes by any other path, also call:
  *      yui_shell_overlay_dismissed(shell, overlay);
  *
- *  `close_fn` is what the Back button invokes to tear the overlay down.
- *  Returns null when history integration is off (no shell / use_hash) —
- *  callers just skip the paired yui_shell_overlay_dismissed then. */
+ *  `close_fn` is what the Back button and Escape invoke to tear the
+ *  overlay down. An overlay that closes by Escape in its own way says
+ *  `{escape: false}` and hears the key itself, or pushes its handler with
+ *  yui_shell_push_escape() after this call. Up to gobj-ui 7.44.0 this call
+ *  took only Back, and an overlay that did not push a handler stayed open
+ *  at every Escape, with nothing said.
+ *  Returns null when there is no shell, and with `escape: false` when the
+ *  shell keeps no history (use_hash off): callers just skip the paired
+ *  yui_shell_overlay_dismissed then. */
 /*  `opts.keep_on_navigate` — this overlay is a navigation PANEL and
  *  survives a resting-route change (see drain_overlays).  Default off:
  *  an overlay is transient, and outliving the view it floats above is
@@ -5646,6 +5721,7 @@ function yui_shell_close_dropdown(shell_gobj)
 export {
     register_c_yui_shell,
     yui_shell_of,
+    yui_shell_view_is_shown,
     yui_shell_zone,
     yui_shell_window_layer,
     yui_shell_modal_layer,

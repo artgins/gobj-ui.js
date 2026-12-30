@@ -8,7 +8,10 @@
  *
  *        - NEW ROWS KEEP THE PLACE. yui_table_set_data() replaces the
  *          rows, and the page, the filters and the scroll stay: the
- *          scroll of the rows and that of every box above the table.
+ *          scroll of the rows and that of every box above the table. So
+ *          does the focus of the keyboard, also when the table takes a
+ *          new size: the row with the same `index` (`id`, unless the
+ *          settings say another one) takes it back.
  *        - THE TABLE TAKES THE SIZE OF ITS BOX, also in a window that the
  *          reader resizes, and when it was made in a hidden tab (it
  *          measures 0 there, and drew no row until the browser window
@@ -51,6 +54,7 @@ const HOST_STATE = new WeakMap();
 const CHIP = ".yui-filter-chip[data-field]";
 const SUMMARY_CHIP = ".yui-summary-chip[data-filters]";
 const CONTROLS = "button, a, input, select, textarea, label";
+const FOCUSABLE = "button, a, input, select, textarea, [tabindex]";
 
 /*  The color classes of a tag of Bulma  */
 const COLOR_CLASS = /^is-(primary|link|info|success|warning|danger|dark|light|white|black)$/;
@@ -340,7 +344,9 @@ function follow_box(table, state)
         hidden = false;
         state.frame = requestAnimationFrame(function() {
             state.frame = 0;
+            const focus = hold_focus(table, $host);
             table.redraw();
+            release_focus(table, focus);
             size = size_of();
         });
     });
@@ -382,6 +388,48 @@ function release_place(boxes)
             $box.scrollLeft = left;
         }
     }
+}
+
+/***************************************************************
+ *  A drawing takes the rows out, and the focus goes with them, to
+ *  <body>. Where it is before: null out of the rows, or in a row with
+ *  no index. `nth` is the control of its cell; -1 the row itself.
+ ***************************************************************/
+function hold_focus(table, $host)
+{
+    const $had = document.activeElement;
+    const $row = ($had && $host.contains($had)) ? $had.closest(".tabulator-row") : null;
+    const row = $row ? table.getRows("active").find((r) => r.getElement() === $row) : null;
+    const index = row ? row.getIndex() : undefined;
+    if(index === undefined || index === null) {
+        return null;
+    }
+    const $cell = $had.closest(".tabulator-cell");
+    return {
+        index: index,
+        field: $cell ? $cell.getAttribute("tabulator-field") : null,
+        nth:   $cell ? Array.from($cell.querySelectorAll(FOCUSABLE)).indexOf($had) : -1
+    };
+}
+
+/***************************************************************
+ *  The same control of the same row takes the focus back, or its row
+ *  when the control is gone; not when the reader is on something, nor
+ *  when the row is not on the screen
+ ***************************************************************/
+function release_focus(table, held)
+{
+    if(!held || (document.activeElement && document.activeElement !== document.body)) {
+        return;
+    }
+    const row = table.getRows("active").find((r) => r.getIndex() === held.index);
+    const $row = row ? row.getElement() : null;
+    if(!$row || !$row.isConnected) {
+        return;
+    }
+    const cell = (held.nth >= 0 && held.field) ? row.getCell(held.field) : null;
+    const $control = cell ? cell.getElement().querySelectorAll(FOCUSABLE)[held.nth] : null;
+    ($control || $row).focus({preventScroll: true});
 }
 
 /***************************************************************
@@ -526,7 +574,8 @@ function yui_table_create($host, opts = {})
 }
 
 /***************************************************************
- *  Replace the rows: the page, the filters and the scroll stay
+ *  Replace the rows: the page, the filters, the scroll and the focus
+ *  stay
  ***************************************************************/
 function yui_table_set_data(table, rows)
 {
@@ -540,8 +589,12 @@ function yui_table_set_data(table, rows)
         return;
     }
     const boxes = hold_place(state.$host);
+    const focus = hold_focus(table, state.$host);
     table.replaceData(rows || []).then(function() {
         release_place(boxes);
+        if(!state.released) {
+            release_focus(table, focus);
+        }
     }).catch(function(e) {
         if(!state.released) {
             log_error(`yui_table_set_data(): ${e}`);

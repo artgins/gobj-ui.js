@@ -262,10 +262,10 @@ function mt_start(gobj)
 {
     let priv = gobj.priv;
 
-    /*  The counted words ("4 instances", "show all 25", the machine's
-     *  "3 states · 9 events") carry no key on purpose -- a key would
-     *  make refresh_language() write the bare word over the count --
-     *  so only a re-render changes their language. The viewer is
+    /*  The composed texts ("show all 25", the machine's "3 states · 9
+     *  events") carry no key -- a key would make refresh_language()
+     *  write the bare word over the whole --, so only a re-render
+     *  changes their language. The viewer is
      *  created by open_gclass_view() as a service with no subscriber,
      *  and its host does not forward the language switch: it hears
      *  the shell's itself, as C_YUI_JSON does.  */
@@ -632,7 +632,8 @@ function build_head(gobj, model)
         items.push(
             ['span', {class: 'GCLASS_INSTANCES tag'}, [
                 ['span', {class: 'GCLASS_INSTANCES_N'}, String(model.instances)],
-                ['span', {class: 'GCLASS_INSTANCES_LABEL'},
+                ['span', {class: 'GCLASS_INSTANCES_LABEL',
+                          i18n: 'instances', 'data-i18n-count': model.instances},
                  t("instances", {count: model.instances})]
             ]]);
     }

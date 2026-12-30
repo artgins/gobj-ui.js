@@ -1219,7 +1219,10 @@ function register_back_overlay(gobj)
                 closing.answer.then(rearm);
             }
         },
-        {keep_on_navigate: gobj_read_bool_attr(gobj, "keep_on_navigate")}
+        {
+            keep_on_navigate: gobj_read_bool_attr(gobj, "keep_on_navigate"),
+            escape: false       // it hears the key at its container
+        }
     );
     gobj_write_attr(gobj, "back_overlay", overlay);
     gobj.priv.back_shell = overlay? shell : null;

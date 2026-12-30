@@ -558,7 +558,7 @@ export function yui_shell_show_modal(shell, content, opts)
     let on_back = function() {
         guarded_close(function() {
             if(!closed) {
-                overlay = yui_shell_register_overlay(shell, on_back);
+                overlay = yui_shell_register_overlay(shell, on_back, {escape: false});
             }
         });
     };
@@ -566,8 +566,9 @@ export function yui_shell_show_modal(shell, content, opts)
     escape_handler = request_close;
     yui_shell_push_escape(shell, "modal", request_close, do_close);
     /*  Browser Back closes the top-most modal (see overlay history in
-     *  c_yui_shell.js).  Null when history integration is off. */
-    overlay = yui_shell_register_overlay(shell, on_back);
+     *  c_yui_shell.js).  Null when history integration is off. Its Escape
+     *  is the one above. */
+    overlay = yui_shell_register_overlay(shell, on_back, {escape: false});
     /*  Trap on $modal (not on .modal-content) so the .modal-close
      *  button — rendered as a SIBLING of .modal-content — is
      *  reachable via Tab.  Without this, Tab/Shift+Tab can only
@@ -798,7 +799,7 @@ function build_dialog(shell, message, buttons, opts)
         yui_shell_push_escape(shell, "modal", close_fn, close_fn);
         /*  Browser Back dismisses the dialog with the safe-default value,
          *  exactly like Escape. */
-        overlay = yui_shell_register_overlay(shell, close_fn);
+        overlay = yui_shell_register_overlay(shell, close_fn, {escape: false});
         release_focus = activate_focus_trap_on(
             $modal.querySelector(".modal-card")
         );

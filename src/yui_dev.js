@@ -17,6 +17,7 @@ import {
     gobj_global_trace_level,
     gobj_global_trace_no_level,
     gobj_get_gclass_trace_level2,
+    gobj_repr_gclass_trace_levels,
     gclass_find_by_name,
     trace_level_t,
     log_error,
@@ -1367,6 +1368,29 @@ function toggle_traffic()
         {gclass_name: "C_IEVENT_CLI", level: "ievents", set: traffic_state() ? 0 : 1});
 }
 
+/*  The levels that the gclasses of this app have of their own, one entry per
+ *  gclass that has any. C_IEVENT_CLI is out: its trace is the `traffic` chip. */
+function own_trace_levels_of_gclasses()
+{
+    return gobj_repr_gclass_trace_levels().filter(
+        (g) => g.gclass !== "C_IEVENT_CLI" && Object.keys(g.trace_levels).length > 0);
+}
+
+function gclass_level_state(gclass_name, level)
+{
+    if(!gclass_find_by_name(gclass_name)) {
+        return 0;
+    }
+    return gobj_get_gclass_trace_level2(gclass_name).includes(level) ? 1 : 0;
+}
+
+function toggle_gclass_level(gclass_name, level)
+{
+    yuno_trace_command("set-gclass-trace",
+        {gclass_name: gclass_name, level: level,
+         set: gclass_level_state(gclass_name, level) ? 0 : 1});
+}
+
 /*  Periodic is EV_TIMEOUT_PERIODIC and nothing else: the global level
  *  `timer_periodic`. main() silences it with the NO-trace of the same
  *  level, which wins over the trace, so the chip moves both. */
@@ -1417,6 +1441,11 @@ function refresh_dev_chrome()
         let v = def ? def[3]() : 0;
         $b.textContent = (key === "automata" && v > 0) ? (label + " " + v) : label;
         $b.classList.toggle('is-active', v > 0);
+    });
+
+    document.querySelectorAll('.YDEV_CHIP[data-gclass]').forEach(($b) => {
+        $b.classList.toggle('is-active', gclass_level_state(
+            $b.getAttribute('data-gclass'), $b.getAttribute('data-level')) > 0);
     });
 
     let view = dev_traffic_view();
@@ -1600,6 +1629,26 @@ function build_control_bar()
             toggle();
         }
     }]);
+
+    /*  A row per gclass of the app that has levels of its own. Its label is
+     *  the gclass and each chip is a level: names of the source, that no
+     *  locale translates, and neither is the description in the title.  */
+    let gclass_rows = own_trace_levels_of_gclasses().map((g) =>
+        ['div', {class: 'YDEV_GROUP YDEV_GROUP_SCROLL YDEV_GCLASS_TRACES'}, [
+            ['span', {class: 'YDEV_LABEL'}, text_node(g.gclass)],
+            ['div', {class: 'YDEV_SCROLL'},
+                Object.entries(g.trace_levels).map(([level, description]) => ['button', {
+                    class: 'YDEV_CHIP', type: 'button',
+                    'data-gclass': g.gclass, 'data-level': level,
+                    title: description || level,
+                    'aria-label': `${g.gclass} ${level}`,
+                }, text_node(level), {
+                    click: (ev) => {
+                        ev.stopPropagation();
+                        toggle_gclass_level(g.gclass, level);
+                    }
+                }])],
+        ]]);
 
     /*  Compact automata format (like the C kernel's trace_machine_format==1):
      *  one short line per transition, no return line. Applies to the FSM trace
@@ -1805,6 +1854,7 @@ function build_control_bar()
 
     return createElement2(['div', {class: 'YDEV_BAR'}, [
         grp_scroll('traces', [...trace_chips, simple_mach, traces_payload]),
+        ...gclass_rows,
         grp('output', [output_seg]), sep(),
         grp('view', [view_seg]), expand_grp, sep(),
         grp('show', dir_chips), sep(),

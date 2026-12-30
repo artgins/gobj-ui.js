@@ -48,7 +48,8 @@
  *        - MAY declare EV_VIEW_SHOWN: the shell (or a C_YUI_NODE) sends
  *          it here when it shows a hidden view again, and this host
  *          hands it on -- the place to read again the data the view
- *          read only when it was created.
+ *          read only when it was created. The same with EV_VIEW_HIDDEN,
+ *          when the view leaves the screen.
  *
  *      NAMES: the service name must be UNIQUE per mount.  A duplicate is
  *      not fatal and that is the danger — gobj-js logs "service ALREADY
@@ -323,7 +324,7 @@ function mt_destroy(gobj)
  *  The shell shows me again after hiding me (`keep_alive`):
  *  the hosted view is the one that may want to know.
  ************************************************************/
-function ac_view_shown(gobj, event, kw, src)
+function ac_hand_on(gobj, event, kw, src)
 {
     const view = gobj.priv.view;
     if(view && gobj_has_event(view, event)) {
@@ -358,12 +359,14 @@ function create_gclass(gclass_name)
 
     const states = [
         ["ST_IDLE", [
-            ["EV_VIEW_SHOWN",   ac_view_shown,  null]
+            ["EV_VIEW_SHOWN",   ac_hand_on,     null],
+            ["EV_VIEW_HIDDEN",  ac_hand_on,     null]
         ]]
     ];
 
     const event_types = [
-        ["EV_VIEW_SHOWN",   0]
+        ["EV_VIEW_SHOWN",   0],
+        ["EV_VIEW_HIDDEN",  0]
     ];
 
     __gclass__ = gclass_create(

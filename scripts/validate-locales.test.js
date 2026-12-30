@@ -169,6 +169,89 @@ describe("validate-locales", () => {
         expect(bad.out).toMatch(/attr_keys must be a list of property names/);
     });
 
+    /*  Two helpers of an app that name a control from a key  */
+    const NAMED = `import {t} from "i18next";
+        export function named(key) {
+            return {title: t(key), "data-i18n-title": key};
+        }
+        export function named_for(id, key) {
+            return {title: t(key) + " " + id};
+        }`;
+    const functions = (cfg) => ({"package.json": JSON.stringify({"validate-locales": {key_functions: cfg}})});
+
+    test("the app's own key functions, declared in its package.json, are followed", () => {
+        let files = {...BOTH({"close": "close"}), "src/named.js": NAMED, "src/main.js": `
+            import {named, named_for as nf} from "./named.js";
+            let a = named("close");
+            let b = named("an unknown name");
+            let c = nf(id, "name of one");
+            let d = nf(id, /* i18n: data */ row.key);`};
+
+        /*  Not declared: what is given to them is not read, and the marker is refused  */
+        let before = run(files);
+        expect(before.status).toBe(1);
+        expect(before.out).not.toContain("an unknown name");
+
+        let r = run({...files, ...functions({"src/named.js": {named: ["0"], named_for: ["1"]}})});
+        expect(r.status).toBe(1);
+        expect(r.out).toContain(`defined in NO locale: "an unknown name"`);
+        expect(r.out).toContain(`defined in NO locale: "name of one"`);
+        expect(main_lines(r.out).length).toBe(0);
+
+        let ok = run({...files, ...BOTH({"close": "a", "an unknown name": "b", "name of one": "c"}),
+            ...functions({"src/named.js": {named: ["0"], named_for: ["1"]}})});
+        expect(ok.out).not.toMatch(/validate-locales" names|cannot follow/);
+        expect(ok.status).toBe(0);
+    });
+
+    test("a call of an app's key function is held to the rule of the library's", () => {
+        let r = run({...BOTH({"close": "close"}), "src/named.js": NAMED,
+            ...functions({"src/named.js": {named: ["0"]}}), "src/main.js": `
+            import {t} from "i18next";
+            import {named} from "./named.js";
+            named(t("close"));
+            named(row.key);`});
+        expect(r.status).toBe(1);
+        expect(r.out).toMatch(/main\.js:4: named\(\) \[0\] is given t\("close"\): a TRANSLATED text/);
+        expect(r.out).toMatch(/main\.js:5: named\(\) \[0\] is given row\.key, which the reader cannot follow/);
+    });
+
+    test("an app's key function hands its key on to another with no marker", () => {
+        let files = {...BOTH({"close": "close"}), "src/named.js": NAMED, "src/box.js": `
+            import {named} from "./named.js";
+            export function box(id, opts) {
+                return named(opts.title);
+            }`, "src/main.js": `
+            import {box} from "./box.js";
+            box(1, {title: "title of the box"});`};
+        let one = run({...files, ...functions({"src/named.js": {named: ["0"]}})});
+        expect(one.out).toMatch(/box\.js:4: named\(\) \[0\] is given opts\.title, which the reader cannot follow/);
+        let both = run({...files, ...functions({"src/named.js": {named: ["0"]}, "src/box.js": {box: ["1.title"]}})});
+        expect(both.out).not.toMatch(/cannot follow/);
+        expect(both.out).toContain(`defined in NO locale: "title of the box"`);
+    });
+
+    test("a key function declared wrong is a violation: it would turn its check off", () => {
+        let files = {...BOTH({"close": "close"}), "src/named.js": NAMED,
+            "src/main.js": `import {named} from "./named.js"; named("close");`};
+        let r = run({...files, ...functions({
+            "src/named.js": {named: ["1"], named_for: ["1"], nemed: ["0"]},
+            "src/no_such.js": {f: ["0"]}
+        })});
+        expect(r.status).toBe(1);
+        expect(r.out).toMatch(/named\(\) of src\/named\.js takes a key at \[1\], and it hands that position to no place/);
+        expect(r.out).toMatch(/names named_for\(\) of src\/named\.js, which no source calls/);
+        expect(r.out).toMatch(/names nemed\(\) of src\/named\.js, which no source calls/);
+        expect(r.out).toMatch(/names "src\/no_such\.js" in key_functions, which is no source this run reads/);
+
+        for(let cfg of [["src/named.js"], {"src/named.js": ["named"]}, {"src/named.js": {named: "0"}},
+                        {"src/named.js": {named: []}}, {"src/named.js": {named: ["key"]}}]) {
+            let bad = run({...files, ...functions(cfg)});
+            expect(bad.status, JSON.stringify(cfg)).toBe(1);
+            expect(bad.out).toMatch(/key_functions must be/);
+        }
+    });
+
     test("plurals: each locale carries the categories of its language", () => {
         let ok = run({
             "src/locales/en.js": locale("en", {"songs_one": "1 song", "songs_other": "{{count}} songs"}),

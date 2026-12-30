@@ -224,6 +224,7 @@ let PRIVATE_DATA = {
     zone_navs:      null,   /*  navs projected into the SPACE, by key     */
     zone_sig:       null,   /*  their last item signature                 */
     content_gobj:   null,
+    content_on_screen: false,
     active_child:   null,   /*  child NODE gobj currently on the path    */
     remembered:     null,   /*  child id -> tail last active under it     */
     opening:        "",     /*  the route EV_OPEN_CHILD goes to ("" = none pending) */
@@ -1349,6 +1350,26 @@ function tell_content_shown(gobj)
 }
 
 /************************************************************
+ *  My state, and with it whether my content is on the screen:
+ *  one that leaves it is told (EV_VIEW_HIDDEN), if it declares
+ *  the event. With `opening` I am on the way to a child, and my
+ *  content was not drawn.
+ ************************************************************/
+function change_node_state(gobj, state)
+{
+    let priv = gobj.priv;
+    let was_on_screen = priv.content_on_screen;
+
+    gobj_change_state(gobj, state);
+    priv.content_on_screen = state === "ST_SELF" && !!priv.content_gobj &&
+        empty_string(priv.opening);
+    if(was_on_screen && !priv.content_on_screen && priv.content_gobj &&
+            gobj_has_event(priv.content_gobj, "EV_VIEW_HIDDEN")) {
+        gobj_send_event(priv.content_gobj, "EV_VIEW_HIDDEN", {route: route_of(gobj)}, gobj);
+    }
+}
+
+/************************************************************
  *  Hand the data tail to the viewer, in the SAME shape the shell
  *  gives a view (ROUTING.md §5): `base` is this node's canonical
  *  route — what the viewer builds its own deep links from — and
@@ -1472,12 +1493,12 @@ function ac_route_changed(gobj, event, kw, src)
         /*  Another view owns my stage now.  A keep_alive tree stays
          *  created but must not keep painting a stale branch. */
         deactivate(gobj);
-        gobj_change_state(gobj, "ST_OFF");
+        change_node_state(gobj, "ST_OFF");
         return 0;
     }
 
     priv.stage = stage;
-    gobj_change_state(gobj,
+    change_node_state(gobj,
         activate(gobj, kw.subpath || "", null, "", kw.from_history === true,
             kw.back || null));
     return 0;
@@ -1488,7 +1509,7 @@ function ac_route_changed(gobj, event, kw, src)
  ************************************************************/
 function ac_activate(gobj, event, kw, src)
 {
-    gobj_change_state(gobj, activate(gobj, kw.subpath || "", kw.chrome_depth,
+    change_node_state(gobj, activate(gobj, kw.subpath || "", kw.chrome_depth,
         kw.position || "", kw.from_history === true, kw.back || null));
     return 0;
 }
@@ -1499,7 +1520,7 @@ function ac_activate(gobj, event, kw, src)
 function ac_deactivate(gobj, event, kw, src)
 {
     deactivate(gobj);
-    gobj_change_state(gobj, "ST_OFF");
+    change_node_state(gobj, "ST_OFF");
     return 0;
 }
 
@@ -1724,7 +1745,7 @@ function ac_remove_node(gobj, event, kw, src)
         if(shell) {
             yui_shell_navigate(shell, route_of(gobj), {replace: true});
         }
-        gobj_change_state(gobj, "ST_SELF");
+        change_node_state(gobj, "ST_SELF");
         render_self(gobj);
     } else {
         repaint(gobj);

@@ -231,10 +231,10 @@
  *          t(key). A translator handed as a CALLBACK is held to the same
  *          rule: each element `keys.map(t)` walks is such a position, and
  *          what `.then(t)` is handed, which no source writes, is marked or
- *          fails. A function of the app is in no table, so what a
- *          wrapper of its own hands on is marked where it hands it -- and
- *          what its callers give it is read only if the module publishes
- *          it.
+ *          fails. A function of the app is in no table unless its
+ *          package.json names it (`key_functions`): what a wrapper it does
+ *          not name hands on is marked where it hands it -- and what its
+ *          callers give it is read only if the module publishes it.
  *
  *          What stays INVISIBLE, and fails nothing: a key handed to t(),
  *          an i18n or a data-i18n* value by an unmarked `let` given
@@ -297,7 +297,10 @@
  *
  *              "validate-locales": {
  *                  "attr_keys":  ["app_title", "welcome_lead"],
- *                  "array_keys": ["welcome_features"]
+ *                  "array_keys": ["welcome_features"],
+ *                  "key_functions": {
+ *                      "src/named.js": {"named": ["0"], "named_for": ["0"]}
+ *                  }
  *              }
  *
  *          `attr_keys` names properties whose string value is an i18n key
@@ -305,6 +308,15 @@
  *          an array of keys. A key the app hands over that way reaches no
  *          t() the scan can read. A name declared that no source uses is a
  *          violation (a typo would turn its check off).
+ *
+ *          `key_functions` names the app's own functions that RECEIVE a key
+ *          as an argument, by the file that defines them, and the positions
+ *          where it goes, written as in I18N_KEY_FUNCTIONS ("0", "1.title",
+ *          "1.items[].label"). They join that table for the run: what a call
+ *          gives there is a key, held to the same rule, and what the
+ *          function hands on needs no marker. A file the run does not read,
+ *          a function no source calls and a position the function does not
+ *          hand to a place a key is read are violations.
  *
  *          A locale is a file <code>.js of the locales directory (en.js,
  *          es.js, pt-br.js; flags.js and locales.js are not) exporting
@@ -351,6 +363,8 @@ const LOCALE_FILE_RE = /^([a-z]{2,3}(?:[-_][a-zA-Z]{2,4})?)\.js$/;
 const PLURAL_RE = /^(.+?)(_ordinal)?_(zero|one|two|few|many|other)$/;
 const PUBLISHED_LIST_RE = /_I18N_KEYS$/i;
 const DATA_I18N_ATTR_RE = /^data-i18n(?:-title|-aria-label|-placeholder)?$/;
+/*  A position of a table of key functions: "0", "1.title", "1.items[].label"  */
+const KEY_POSITION_RE = /^\d+(?:\[\])?(?:\.[A-Za-z_$][\w$]*(?:\[\])?)*$/;
 const DATA_I18N_MARKUP_RE = /data-i18n(?:-title|-aria-label|-placeholder)?=["']([^"']+)["']/g;
 /*  `el.dataset.i18nTitle` is the attribute data-i18n-title  */
 const DATASET_I18N_RE = /^i18n(?:Title|AriaLabel|Placeholder)?$/;
@@ -440,7 +454,8 @@ function parse_args(argv)
         locales: new URL("src/locales/", APP_DIR),
         config: new URL("src/app_config.json", APP_DIR),
         attr_keys: [],
-        array_keys: []
+        array_keys: [],
+        key_functions: []
     };
     for(let i = 0; i < argv.length; i++) {
         let a = argv[i];
@@ -479,8 +494,40 @@ function parse_args(argv)
             }
             opts[name] = list;
         }
+        opts.key_functions = app_key_functions(cfg.key_functions);
     }
     return opts;
+}
+
+/***************************************************************
+ *  The app's own key functions, `{"src/named.js": {"named": ["0"]}}`
+ *  in its package.json, as entries of the table. The `module` of one
+ *  is the URL of its file: no module of the library has that name.
+ ***************************************************************/
+function app_key_functions(cfg)
+{
+    let is_dict = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+    let bad = () => abort(`package.json "validate-locales".key_functions must be ` +
+        `{"<file>": {"<function>": ["<position>"]}}, a position like "0", "1.title" or "1.items[].label"`);
+    if(cfg === undefined) {
+        return [];
+    }
+    if(!is_dict(cfg)) {
+        bad();
+    }
+    let entries = [];
+    for(let [path, functions] of Object.entries(cfg)) {
+        if(!is_dict(functions)) {
+            bad();
+        }
+        for(let [name, keys] of Object.entries(functions)) {
+            if(!Array.isArray(keys) || keys.length === 0 || !keys.every((k) => KEY_POSITION_RE.test(k))) {
+                bad();
+            }
+            entries.push({module: new URL(path, APP_DIR).href, name, exported: true, keys, path});
+        }
+    }
+    return entries;
 }
 
 /***************************************************************
@@ -1946,6 +1993,14 @@ function lib_module_of(url)
     return /^[\w.-]+\.js$/.test(rest)? rest : null;
 }
 
+/*  The name a table of key functions gives the module of a URL: a module
+ *  of the library by its name in src/, a file of the app by its URL
+ *  (app_key_functions())  */
+function table_module_of(url)
+{
+    return lib_module_of(url) || (url? url.href : null);
+}
+
 /*  The file a chain of ancestors is in (its first node, the module)  */
 function url_of(scope)
 {
@@ -1962,6 +2017,10 @@ function url_of(scope)
  *  app or a module wraps it in  */
 const TRANSLATOR_NAMES = new Set(["t", "tr"]);
 const TRANSLATOR = Object.freeze({kind: "t", name: "t"});
+
+/*  The key functions of the run: the library's and, in collect_used_keys(),
+ *  the ones the app declares (app_key_functions())  */
+let RUN_TABLE = I18N_KEY_FUNCTIONS;
 
 /***************************************************************
  *  What a callee IS, as far as the source says it:
@@ -2021,7 +2080,8 @@ function callee_of(node, scope)
  *  table -- a function of the library?  */
 function may_translate(r)
 {
-    return !!r && (r.kind === "t" || TRANSLATOR_NAMES.has(r.name) || lib_module_of(r.url) !== null);
+    return !!r && (r.kind === "t" || TRANSLATOR_NAMES.has(r.name) || lib_module_of(r.url) !== null
+        || is_key_function(r));
 }
 
 /*  callee_of() `depth` steps down: past MAX_DEPTH it goes on, to see
@@ -2261,7 +2321,7 @@ function call_target(call, scope)
  *         bound before (`f.bind(x, a).bind(y, b)`) as holes, and null
  *         when a spread hides them
  ***************************************************************/
-function bind_kind(call, scope, table = I18N_KEY_FUNCTIONS)
+function bind_kind(call, scope, table = RUN_TABLE)
 {
     let c = call.callee;
     if(c.type !== "MemberExpression" || member_name(c, scope) !== "bind") {
@@ -2280,7 +2340,7 @@ function bind_kind(call, scope, table = I18N_KEY_FUNCTIONS)
     if(inner.kind === "t") {
         return {kind: "t", target: inner, args};
     }
-    let module = lib_module_of(inner.url);
+    let module = table_module_of(inner.url);
     let fns = module? key_fn_index(table).by_module.get(module) : null;
     let entry = fns? (fns.get(inner.name) || null) : null;
     if(entry) {
@@ -2310,7 +2370,7 @@ function bind_kind(call, scope, table = I18N_KEY_FUNCTIONS)
  *                                  reader reads
  *      null                        anything else
  ***************************************************************/
-function call_kind(call, scope, table = I18N_KEY_FUNCTIONS)
+function call_kind(call, scope, table = RUN_TABLE)
 {
     let r = call_target(call, scope);
     if(!r) {
@@ -2327,7 +2387,7 @@ function call_kind(call, scope, table = I18N_KEY_FUNCTIONS)
     if(target.kind === "t") {
         return {kind: "t", target, args};
     }
-    let module = lib_module_of(target.url);
+    let module = table_module_of(target.url);
     let fns = module? key_fn_index(table).by_module.get(module) : null;
     let entry = fns? (fns.get(target.name) || null) : null;
     if(entry) {
@@ -2476,11 +2536,11 @@ function translator_callback(call, scope)
 }
 
 /*  Is a function the reader reads (callee_of(): {kind: "fn"}) a key
- *  function of I18N_KEY_FUNCTIONS -- a `tr` of the library that takes
+ *  function of the table of the run -- a `tr` of the library that takes
  *  its key elsewhere than first?  */
 function is_key_function(target)
 {
-    let module = lib_module_of(target.url);
+    let module = table_module_of(target.url);
     let fns = module? key_fn_index().by_module.get(module) : null;
     return !!fns && fns.has(target.name);
 }
@@ -5695,7 +5755,7 @@ function marker_of(leaf, markers)
  ***************************************************************/
 const KEY_FN_INDEX = new WeakMap();
 
-function key_fn_index(table = I18N_KEY_FUNCTIONS)
+function key_fn_index(table = RUN_TABLE)
 {
     if(KEY_FN_INDEX.has(table)) {
         return KEY_FN_INDEX.get(table);
@@ -5742,7 +5802,7 @@ function set_key_calls(ast, table, calls)
     KEY_CALLS.get(ast).set(table, calls);
 }
 
-function key_calls(ast, lib_module, table = I18N_KEY_FUNCTIONS)
+function key_calls(ast, lib_module, table = RUN_TABLE)
 {
     program_url(ast, lib_module);
     let known = key_calls_cached(ast, table);
@@ -5770,15 +5830,16 @@ function key_calls(ast, lib_module, table = I18N_KEY_FUNCTIONS)
  *  `message` where `message` is a key parameter of that function,
  *  `opts.title` where it reads `opts.title` (or destructures it).
  *  Only a function of the table forwards: its own callers are read
- *  where they call it.
+ *  where they call it. `module` is the module it is in, as the table
+ *  names it (table_module_of()).
  ***************************************************************/
-function is_forwarded(leaf, lib_module, table)
+function is_forwarded(leaf, module, table)
 {
     let index = key_fn_index(table);
-    if(leaf.kind !== "param" || !lib_module || !index.by_module.has(lib_module)) {
+    if(leaf.kind !== "param" || !module || !index.by_module.has(module)) {
         return false;
     }
-    let entry = index.by_module.get(lib_module).get(leaf.binding.name);
+    let entry = index.by_module.get(module).get(leaf.binding.name);
     if(!entry) {
         return false;
     }
@@ -5850,8 +5911,8 @@ function is_object_read_by_name(leaf, entry, path)
  *       `.map()` / for...of iterates, an import of one, a call of a
  *       function -- of the module or imported -- whose every return
  *       is one), or a plain `let` that is only ever given DOM;
- *    c) a key position of the enclosing table function, handed on
- *       (only in the library: an app's functions are in no table);
+ *    c) a key position of the enclosing table function, handed on (of
+ *       the library, or one the app declares in its `key_functions`);
  *    d) MARKED where it is handed: `/\* i18n: <NAME>_I18N_KEYS *\/`
  *       (a module publishes those keys) or `/\* i18n: data *\/`.
  *
@@ -5873,13 +5934,14 @@ function is_object_read_by_name(leaf, entry, path)
 function call_rule_violations(ast, lib_module, table)
 {
     let markers = markers_of(ast);
+    let module = lib_module || table_module_of(program_url(ast));
     let out = [];
     let check = (leaves, call, name, path, callback) => {
         for(let leaf of leaves) {
             let why = null;
             if(is_translation(leaf)) {
                 why = "translated";
-            } else if(KNOWN.has(leaf.kind) || is_forwarded(leaf, lib_module, table)
+            } else if(KNOWN.has(leaf.kind) || is_forwarded(leaf, module, table)
                     || marker_of(leaf, markers) || holds_only_dom(leaf)) {
                 continue;
             }
@@ -6404,7 +6466,7 @@ function key_places(ast, ctx = {})
 {
     let attr_keys = ctx.attr_keys || new Set();
     let array_keys = ctx.array_keys || new Set();
-    let table = ctx.table || I18N_KEY_FUNCTIONS;
+    let table = ctx.table || RUN_TABLE;
     program_url(ast, ctx.lib_module || null);
     /*  One walk: the key calls and the translators handed as callbacks
      *  are found on the way (key_calls(), translator_callbacks() get them)  */
@@ -6976,6 +7038,7 @@ function shape_owner_check(shape, keys, shapes)
  *             config: file URL or [file URL] (the shell declarations),
  *             config_key: (value) -> bool (a config value is a key?),
  *             attr_keys, array_keys: [property name],
+ *             key_functions: [entry] (app_key_functions()),
  *             language_names: Set}
  *      -> {keys: Set (all), lib_keys: Set (those of the gobj-ui
  *          modules the app mounts)}
@@ -6994,11 +7057,36 @@ function collect_used_keys(opts)
             RUN_SOURCES.push(...source_files(dir, opts.locales));
         }
     }
+    let own = opts.key_functions || [];
+    if(own.length > 0) {
+        RUN_TABLE = [...I18N_KEY_FUNCTIONS, ...own];
+    }
     try {
         return collect_run_keys(opts);
     } finally {
         RUN_SOURCES = null;
+        RUN_TABLE = I18N_KEY_FUNCTIONS;
     }
+}
+
+/***************************************************************
+ *  What is wrong with a key function the app declares, read in its
+ *  own file: a position it does not hand to a place a key is read is
+ *  a typo, and it would leave the real one unchecked.
+ *
+ *      -> [position]
+ ***************************************************************/
+function positions_not_handed_on(ast, entry)
+{
+    let handed = new Set();
+    for(let place of key_places(ast)) {
+        for(let leaf of place.leaves) {
+            if(leaf.kind === "param" && leaf.binding.name === entry.name) {
+                handed.add(`${leaf.binding.index}${leaf.path}`);
+            }
+        }
+    }
+    return entry.keys.filter((k) => !handed.has(k));
 }
 
 function collect_run_keys(opts)
@@ -7014,6 +7102,9 @@ function collect_run_keys(opts)
         declared: new Set([...attr_keys, ...array_keys])
     };
     let declared_seen = new Set();
+    let own_functions = opts.key_functions || [];
+    let own_read = new Set();       // the entries whose file was read
+    let own_called = new Set();     // the entries some source calls
     let excluded = new Set((opts.exclude || []).map((u) => u.href));
     let barrel = barrel_export_map();
     let published = new Map();      // list name -> Set of keys
@@ -7069,6 +7160,16 @@ function collect_run_keys(opts)
             for(let v of call_rule_violations(ast, null)) {
                 fail(call_rule_message(label, v));
             }
+            for(let c of key_calls(ast, null)) {
+                own_called.add(c.entry);
+            }
+            for(let entry of own_functions.filter((e) => e.module === url.href)) {
+                own_read.add(entry);
+                for(let k of positions_not_handed_on(ast, entry)) {
+                    fail(`package.json "validate-locales" says that ${entry.name}() of ${label} takes a key ` +
+                         `at [${k}], and it hands that position to no place a key is read`);
+                }
+            }
         }
         return lib_imports(ast, barrel, lib_module);
     };
@@ -7090,6 +7191,15 @@ function collect_run_keys(opts)
     for(let name of ctx.declared) {
         if(!declared_seen.has(name)) {
             fail(`package.json "validate-locales" names ${JSON.stringify(name)}, which no source uses: a typo turns its check off`);
+        }
+    }
+    for(let entry of own_functions) {
+        if(!own_read.has(entry)) {
+            fail(`package.json "validate-locales" names ${JSON.stringify(entry.path)} in key_functions, ` +
+                 `which is no source this run reads`);
+        } else if(!own_called.has(entry)) {
+            fail(`package.json "validate-locales" names ${entry.name}() of ${entry.path}, ` +
+                 `which no source calls: a typo turns its check off`);
         }
     }
 
