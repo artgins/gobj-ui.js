@@ -128,6 +128,7 @@ import {
     gobj_destroy,
     gobj_start,
     gobj_stop,
+    gobj_stop_tree,
     gobj_is_running,
     gobj_parent,
     gobj_gclass_name,
@@ -942,7 +943,8 @@ function mount_content(gobj)
 
 /************************************************************
  *  Tear down the mounted content, orderly: a RUNNING gobj must
- *  be stopped before it is destroyed.
+ *  be stopped before it is destroyed, and so must what the content
+ *  left open (a window).
  ************************************************************/
 function destroy_content(gobj)
 {
@@ -951,9 +953,7 @@ function destroy_content(gobj)
     if(!priv.content_gobj) {
         return;
     }
-    if(gobj_is_running(priv.content_gobj)) {
-        gobj_stop(priv.content_gobj);
-    }
+    gobj_stop_tree(priv.content_gobj);
     gobj_destroy(priv.content_gobj);
     priv.content_gobj = null;
 }
@@ -1736,9 +1736,7 @@ function ac_remove_node(gobj, event, kw, src)
 
     let idx = priv.children.indexOf(child);
     priv.children.splice(idx, 1);
-    if(gobj_is_running(child)) {
-        gobj_stop(child);
-    }
+    gobj_stop_tree(child);
     gobj_destroy(child);
 
     if(was_active) {

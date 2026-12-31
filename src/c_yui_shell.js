@@ -35,7 +35,7 @@ import {
     SDATA, SDATA_END, data_type_t, event_flag_t, gclass_flag_t,
     gclass_create, log_error, log_warning,
     gobj_create, gobj_destroy,
-    gobj_start, gobj_stop, gobj_stop_children,
+    gobj_start, gobj_stop, gobj_stop_children, gobj_stop_tree,
     gobj_parent,
     gobj_gclass_name,
     gobj_publish_event,
@@ -750,7 +750,7 @@ function mt_stop(gobj)
         for(let route in st.items) {
             let g = st.items[route];
             try {
-                gobj_stop(g);
+                gobj_stop_tree(g);  // with what the view left open: a window
                 gobj_destroy(g);
             } catch(e) {
                 log_warning(`C_YUI_SHELL: stop/destroy view '${route}' failed: ${e}`);
@@ -1956,7 +1956,7 @@ function navigate_to(gobj, route, depth, no_drain)
         let prev_entry = priv.item_index[prev_route];
         if(prev_entry && prev_entry.target && prev_entry.target.lifecycle === "lazy_destroy") {
             try {
-                gobj_stop(prev_gobj);
+                gobj_stop_tree(prev_gobj);
                 gobj_destroy(prev_gobj);
             } catch(e) {
                 log_warning(`C_YUI_SHELL: lazy_destroy of '${prev_route}' failed: ${e}`);
@@ -4448,7 +4448,7 @@ function prune_route(shell_gobj, route)
             $c.classList.add("is-hidden");
         }
         try {
-            gobj_stop(view);
+            gobj_stop_tree(view);
             gobj_destroy(view);
         } catch(e) {
             log_warning(`C_YUI_SHELL: prune_route destroy '${route}' failed: ${e}`);

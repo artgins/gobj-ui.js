@@ -5,6 +5,17 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## Unreleased
+
+- **A view that goes away stops everything that it left open.** `C_YUI_SHELL` stopped
+  the view and then destroyed it, and `C_YUI_NODE` did the same with the content of
+  a node. A window that the view opened (`yui_window_open()`) was still running, and the
+  log said `Destroying a RUNNING gobj`. A logout with a window open was enough. Now the
+  two stop the whole tree of the view first (`gobj_stop_tree()`). This applies when the
+  shell stops, when the user leaves a `lazy_destroy` view, when
+  `yui_shell_set_submenu()` takes out a route, and when a node of a `C_YUI_NODE` tree
+  gets another content or is removed.
+
 ## 7.45.0 (2026-12-31)
 
 It needs gobj-js 7.45.0. An app that mounts the schema editor needs two new
