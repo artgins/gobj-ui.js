@@ -5,9 +5,9 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased
+## 7.45.0 (2026-12-31)
 
-It needs gobj-js after 7.36.0. An app that mounts the schema editor needs two new
+It needs gobj-js 7.45.0. An app that mounts the schema editor needs two new
 keys in its locales: `history topic` and `history with secondary keys`.
 
 - **The schema editor writes the mark of a history.** A topic with `history: true`
@@ -51,6 +51,8 @@ keys in its locales: `history topic` and `history with secondary keys`.
   names them in its `package.json`, with the positions where a key goes. A call
   is then held to the rule of the functions of the library, and a wrong name or a
   wrong position fails.
+  The script exports `app_key_functions()`, for a test of an app that asks the same
+  reader.
 
   ```json
   "validate-locales": {

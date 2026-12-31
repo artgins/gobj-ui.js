@@ -7742,6 +7742,7 @@ function lib_imports(ast, barrel, lib_module)
  *  has another shape (gobj-ui's test-app)  */
 export {
     CODE_KEY_MODULES,
+    app_key_functions,
     gave_up,
     parse_source,
     walk,

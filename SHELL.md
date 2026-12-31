@@ -683,7 +683,7 @@ the shell does not send it a second one (7.27.30+; up to 7.27.29 the content
 was told twice, and a view busy with the first read took the second as an
 action in progress). Either way the event arrives once per showing.
 
-**A view that leaves the screen is told so: `EV_VIEW_HIDDEN`** (after 7.44.0).
+**A view that leaves the screen is told so: `EV_VIEW_HIDDEN`** (7.45.0+).
 A `keep_alive` view stays subscribed to what feeds it while it is hidden, and a
 view that draws again there works for nobody, and can lose its focus and its
 scroll. It declares `EV_VIEW_HIDDEN`, or it asks
@@ -763,7 +763,7 @@ function ac_new_data(gobj, event, kw, src)
   Overlays register via `yui_shell_register_overlay(shell, close_fn)`
   and retire via `yui_shell_overlay_dismissed(shell, handle)` — the
   built-in modal/window helpers do this for you. The same call takes
-  Escape (after 7.44.0), see §11 "Public API (for custom overlays)".
+  Escape (7.45.0+), see §11 "Public API (for custom overlays)".
 
 ---
 
