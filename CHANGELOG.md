@@ -5,7 +5,7 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
-## Unreleased
+## 7.45.1 (2026-12-31)
 
 - **A view that goes away stops everything that it left open.** `C_YUI_SHELL` stopped
   the view and then destroyed it, and `C_YUI_NODE` did the same with the content of
