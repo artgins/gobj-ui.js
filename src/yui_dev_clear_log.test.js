@@ -90,9 +90,10 @@ describe("clear_developer_log", () => {
         expect(cleared).toBe(0);
     });
 
-    it("counts the kw that a trace of the events dumps", () => {
+    it("forgets the kw that a trace of the events dumps, also before any window was made", () => {
         route_is("both");
-        dev.apply_dev_traces();
+        gobj_js.set_console_log_enabled(true);
+        gobj_js.set_log_callback(null);         /*  an app that arms it only when it opens the window  */
         gobj_js.trace_json({content: "the private text"});
         dev.clear_developer_log();
         expect(cleared).toBe(1);

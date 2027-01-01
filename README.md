@@ -13,7 +13,7 @@ Published as `@yuneta/gobj-ui`. Built on top of [`@yuneta/gobj-js`](https://gith
 > routing contract (URL = source of truth, push/replace history, the
 > position/preference/transient litmus).
 >
-> **Peer floors today** (`package.json`): `@yuneta/gobj-js` `^7.45.0`,
+> **Peer floors today** (`package.json`): `@yuneta/gobj-js` `^7.45.1`,
 > `@antv/g6` `^5.1.1`, `bulma` `^1.0.4`, `i18next` `^27.1.1`, `maplibre-gl`
 > `^6.18.0`, `tabulator-tables` `^6.7.1`, `tom-select` `^2.7.0`, `uplot`
 > `^1.6.32`, `vanilla-jsoneditor` `^3.13.1`. The notices below say when and why
@@ -24,6 +24,10 @@ Published as `@yuneta/gobj-ui`. Built on top of [`@yuneta/gobj-js`](https://gith
 > table: Chrome 123, Firefox 125 and Safari 17.4. The `:has()` of the styles
 > asks for Firefox 121. In an older browser everything works and only the look
 > changes: the text of a table row is not centered in its height.
+>
+> **BREAKING (7.45.3):** the peer floor of `@yuneta/gobj-js` rose to `^7.45.1`,
+> which has the `clear_log_history()` that `clear_developer_log()` calls. Raise
+> both in the same change.
 >
 > **BREAKING (7.45.0):** the peer floor of `@yuneta/gobj-js` rose to `^7.45.0`.
 > The Developer window reads the trace levels of the app with a function that
@@ -3691,7 +3695,7 @@ asks for them (since `7.26.28`; it did not see them before).
 
 With a trace on, the developer window keeps the last 600 messages with their content, and the console of
 the browser gets them too. Both stay after a logout. If the data of your app is
-private, call `clear_developer_log()` (`yui_dev.js`, 7.45.2+) where the session ends:
+private, call `clear_developer_log()` (`yui_dev.js`, 7.45.3+) where the session ends:
 
 ```js
 import {clear_developer_log} from "@yuneta/gobj-ui/src/yui_dev.js";

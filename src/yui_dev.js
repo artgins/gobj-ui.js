@@ -25,6 +25,7 @@ import {
     gobj_find_service,
     gobj_start,
     set_log_callback,
+    clear_log_history,
     set_console_log_enabled,
     gobj_set_trace_machine_format,
 } from "@yuneta/gobj-js";
@@ -51,9 +52,9 @@ let SEARCH_TEXT = "";               // session-only free-text filter (not persis
 let LOG_ERR_COUNT = 0;
 let LOG_WARN_COUNT = 0;
 
-/*  The console of the browser was given a message or the kw of an event
- *  (a trace is on), and not only lines of text: clear_developer_log().  */
-let CONSOLE_HAS_DATA = false;
+/*  A message of the traffic was written to the console of the browser:
+ *  clear_developer_log().  */
+let CONSOLE_HAS_TRAFFIC = false;
 
 /*  Field names whose numeric value is a Unix timestamp (seconds). */
 const TRAFFIC_TS_FIELDS = {
@@ -992,7 +993,8 @@ function clear_traffic()
 
 /************************************************************
  *  Forget what the developer log holds: every message and every line,
- *  shown or not, with the window open or closed.
+ *  shown or not, with the window open or closed, and the lines that gobj-js
+ *  keeps for a window that is not open yet.
  *
  *  An app whose data is private calls it when the session ends. With a
  *  trace on, what the user read is in the log, and it outlives the shell
@@ -1005,8 +1007,9 @@ function clear_traffic()
 function clear_developer_log()
 {
     clear_traffic();
-    if(CONSOLE_HAS_DATA) {
-        CONSOLE_HAS_DATA = false;
+    clear_log_history();
+    if(CONSOLE_HAS_TRAFFIC) {
+        CONSOLE_HAS_TRAFFIC = false;
         window.console.clear();
     }
 }
@@ -1211,7 +1214,7 @@ function info_traffic(title, msg, direction, size)
     /*  Console side (routes "console" / "both"), which has no window to
      *  depend on: it prints whether or not the monitor is mounted.  */
     if(route !== "window" && !hidden) {
-        CONSOLE_HAS_DATA = true;
+        CONSOLE_HAS_TRAFFIC = true;
         console_traffic(title, jn, direction, size);
     }
 
@@ -1268,9 +1271,6 @@ function info_log(level, msg, hora)
         let lvl = level || "debug";
         let text;
         if(lvl === "json") {
-            if(dev_route() !== "window") {
-                CONSOLE_HAS_DATA = true;
-            }
             try {
                 text = JSON.stringify(msg, null, 4);
             } catch(e) {

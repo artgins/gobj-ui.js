@@ -5,6 +5,15 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.45.3 (2027-01-02)
+
+It needs gobj-js 7.45.1.
+
+- **`clear_developer_log()` forgets also the lines that gobj-js keeps.** An app that prepares the
+  developer window only when it opens it gets then the last 600 lines of gobj-js. With a
+  trace of the events on, the lines of the user before were there, after a
+  `clear_developer_log()` too.
+
 ## 7.45.2 (2027-01-02)
 
 - **`clear_developer_log()`: an app with private data forgets what its developer window
