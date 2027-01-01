@@ -3687,6 +3687,27 @@ has). `compare`, `view` and `clear` reach `t()` through the pad's own button
 helper, which `I18N_KEY_FUNCTIONS` names, so a consumer's `validate-locales`
 asks for them (since `7.26.28`; it did not see them before).
 
+### A session that ends — `clear_developer_log`
+
+With a trace on, the developer window keeps the last 600 messages with their content, and the console of
+the browser gets them too. Both stay after a logout. If the data of your app is
+private, call `clear_developer_log()` (`yui_dev.js`, 7.45.2+) where the session ends:
+
+```js
+import {clear_developer_log} from "@yuneta/gobj-ui/src/yui_dev.js";
+
+function close_session(gobj)
+{
+    destroy_shell(gobj);
+    gobj_stop(gobj.priv.link);
+    clear_developer_log();      // after the last message of the session
+    show_login_screen(gobj);
+}
+```
+
+It clears the window, open or closed. It clears the console only when a trace wrote data there,
+so the lines that say why a session ended stay in the other cases.
+
 ### Frontend view — `setup_frontend_view`
 
 `setup_frontend_view(self)` opens the **gobj tree of the app's own yuno** in a

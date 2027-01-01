@@ -51,6 +51,10 @@ let SEARCH_TEXT = "";               // session-only free-text filter (not persis
 let LOG_ERR_COUNT = 0;
 let LOG_WARN_COUNT = 0;
 
+/*  The console of the browser was given a message or the kw of an event
+ *  (a trace is on), and not only lines of text: clear_developer_log().  */
+let CONSOLE_HAS_DATA = false;
+
 /*  Field names whose numeric value is a Unix timestamp (seconds). */
 const TRAFFIC_TS_FIELDS = {
     "__t__": 1, "__tm__": 1, "tm": 1, "t": 1,
@@ -986,6 +990,27 @@ function clear_traffic()
     update_stats();
 }
 
+/************************************************************
+ *  Forget what the developer log holds: every message and every line,
+ *  shown or not, with the window open or closed.
+ *
+ *  An app whose data is private calls it when the session ends. With a
+ *  trace on, what the user read is in the log, and it outlives the shell
+ *  and the link: the next user of the same page would find it.
+ *
+ *  The console of the browser is cleared too, but only when a trace wrote
+ *  data there: the lines that say why a session ended stay otherwise.
+ *  (A browser set to preserve its log keeps it: that is its user's.)
+ ************************************************************/
+function clear_developer_log()
+{
+    clear_traffic();
+    if(CONSOLE_HAS_DATA) {
+        CONSOLE_HAS_DATA = false;
+        window.console.clear();
+    }
+}
+
 /*  Full repaint from the buffer (view / filter changes, reopen). */
 function rerender_all()
 {
@@ -1186,6 +1211,7 @@ function info_traffic(title, msg, direction, size)
     /*  Console side (routes "console" / "both"), which has no window to
      *  depend on: it prints whether or not the monitor is mounted.  */
     if(route !== "window" && !hidden) {
+        CONSOLE_HAS_DATA = true;
         console_traffic(title, jn, direction, size);
     }
 
@@ -1242,6 +1268,9 @@ function info_log(level, msg, hora)
         let lvl = level || "debug";
         let text;
         if(lvl === "json") {
+            if(dev_route() !== "window") {
+                CONSOLE_HAS_DATA = true;
+            }
             try {
                 text = JSON.stringify(msg, null, 4);
             } catch(e) {
@@ -2043,6 +2072,7 @@ function build_dev_panel()
 
 export {
     info_traffic, setup_dev, build_dev_panel, apply_dev_traces, dev_window_was_open,
+    clear_developer_log,
     /*  Exported for its test: a pure formatter, and the import is also what
         guards this file from a syntax error nothing else would catch --
         the stylesheet below is a template literal, so one backtick in a CSS

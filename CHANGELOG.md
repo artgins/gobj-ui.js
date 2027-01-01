@@ -5,6 +5,17 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.45.2 (2027-01-02)
+
+- **`clear_developer_log()`: an app with private data forgets what its developer window
+  kept.** With a trace on, the window and the console of the browser have the last messages with
+  their content, and they stayed after a logout: the next user of the same page could read
+  them. An app calls this function when the session ends. Test: `yui_dev_clear_log.test.js`.
+
+  ```js
+  import {clear_developer_log} from "@yuneta/gobj-ui/src/yui_dev.js";
+  ```
+
 ## 7.45.1 (2026-12-31)
 
 - **A view that goes away stops everything that it left open.** `C_YUI_SHELL` stopped
