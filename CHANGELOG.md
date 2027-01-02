@@ -5,6 +5,27 @@ runtime). This file tracks the **v2 line** (`main`); the frozen v1 GClass GUI
 stack is maintenance-only and versioned separately (`1.x`, npm dist-tag
 `legacy`).
 
+## 7.48.0 (2027-01-02)
+
+It needs gobj-js 7.45.1. The number is the one of the SDK: there is no 7.46 and no 7.47.
+
+- **An app can hide an entry of its account menu, and show it again.** The new function
+  `yui_shell_set_dropdown_entry_shown()` does it for any dropdown of the toolbar. The site map
+  does not have the hidden entry. Before, an app wrote in the config that the shell reads.
+
+  ```js
+  yui_shell_set_dropdown_entry_shown(shell, "user", "developer", false);
+  ```
+
+- **`stop_dev()`: the developer window can be a choice of the reader.** It closes the window, turns
+  off every trace that the window can turn on, gives the console back and clears the log. An app
+  that hides its entry "Developer" calls it. Without it, a trace of a visit before stays on.
+- **`close_dev_window()`: a window that the account menu closes stays closed.** The apps destroyed the
+  window, and the next reload opened it again. Only its close button kept the change.
+
+Tests: `shell_dropdown_entry_shown.wiring.test.js`, `yui_dev_stop.test.js`. See
+[the README](README.md#the-developer-window-as-a-choice-of-the-reader--stop_dev).
+
 ## 7.45.3 (2027-01-02)
 
 It needs gobj-js 7.45.1.

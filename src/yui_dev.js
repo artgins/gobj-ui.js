@@ -24,6 +24,9 @@ import {
     gobj_create_service,
     gobj_find_service,
     gobj_start,
+    gobj_is_running,
+    gobj_stop_tree,
+    gobj_destroy,
     set_log_callback,
     clear_log_history,
     set_console_log_enabled,
@@ -1437,6 +1440,32 @@ function toggle_periodic()
     yuno_trace_command("set-global-no-trace", {level: "timer_periodic", set: v ? 0 : 1});
 }
 
+/*  Every trace that a chip of this window can turn on.  */
+function turn_off_every_trace()
+{
+    for(let level of Object.keys(GLOBAL_TRACE_BITS)) {
+        if(global_bit(GLOBAL_TRACE_BITS[level])) {
+            yuno_trace_command("set-global-trace", {level: level, set: 0});
+        }
+    }
+    if(periodic_state()) {
+        toggle_periodic();
+    }
+    if(traffic_state()) {
+        toggle_traffic();
+    }
+    for(let g of own_trace_levels_of_gclasses()) {
+        for(let level of Object.keys(g.trace_levels)) {
+            if(gclass_level_state(g.gclass, level)) {
+                toggle_gclass_level(g.gclass, level);
+            }
+        }
+    }
+    if(i18n_state()) {
+        toggle_i18n();
+    }
+}
+
 /*  I18n is no trace of the runtime: i18next's own debug switch, kept in
  *  the browser as it always was. */
 function i18n_state()
@@ -2024,6 +2053,47 @@ function setup_dev(self, show)
 }
 
 /************************************************************
+ *  Close the developer window, for good: a reload does not open it
+ *  again. Destroying the service does not do that: only the close
+ *  button of the window kept it. Its traces go on.
+ *  Returns true when it was open.
+ ************************************************************/
+function close_dev_window()
+{
+    kw_set_local_storage_value("open_developer_window", 0);
+
+    const win = gobj_find_service("Developer-Window", false);
+    if(!win) {
+        return false;
+    }
+    if(gobj_is_running(win)) {
+        gobj_stop_tree(win);
+    }
+    gobj_destroy(win);
+    return true;
+}
+
+/************************************************************
+ *  Everything of the developer window ends: the window, every trace
+ *  that it turned on (the yuno keeps them: a reload would bring them
+ *  back), what it did with the console, and its log.
+ *
+ *  For an app where the window is a choice of the reader. It is also
+ *  what such an app calls at start up when the choice is "off", in
+ *  place of apply_dev_traces(): an earlier version, or another tab,
+ *  can leave a trace on, and there is no window to turn it off.
+ ************************************************************/
+function stop_dev()
+{
+    turn_off_every_trace();
+    close_dev_window();
+    gobj_write_attr(gobj_yuno(), "trace_ievent_callback", null);
+    set_log_callback(null);
+    set_console_log_enabled(true);
+    clear_developer_log();
+}
+
+/************************************************************
  *  Build the developer monitor as a self-contained DOM subtree,
  *  to be mounted by the new declarative shell via
  *  yui_shell_show_modal (no C_YUI_WINDOW, no 'top-layer').
@@ -2072,7 +2142,7 @@ function build_dev_panel()
 
 export {
     info_traffic, setup_dev, build_dev_panel, apply_dev_traces, dev_window_was_open,
-    clear_developer_log,
+    close_dev_window, stop_dev, clear_developer_log,
     /*  Exported for its test: a pure formatter, and the import is also what
         guards this file from a syntax error nothing else would catch --
         the stylesheet below is a template literal, so one backtick in a CSS

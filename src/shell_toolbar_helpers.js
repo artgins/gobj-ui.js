@@ -6,10 +6,12 @@
  *      and the new "dropdown" action type can be unit-tested without a
  *      DOM.
  *
- *      Three responsibilities:
+ *      Four responsibilities:
  *          - classify_toolbar_item()  — pick the renderer kind
  *          - validate_toolbar_item()  — shape check, returns warnings
  *          - validate_dropdown_action() — shape check for dropdowns
+ *          - shown_dropdown_items()   — the rows of a dropdown, without
+ *                                       the ones that the app hid
  *
  *      Item kinds:
  *          "brand"   — logo (img) + wordmark (text); default action navigate
@@ -159,6 +161,36 @@ export function validate_action(action, owner_id)
     }
 
     return warnings;
+}
+
+
+/************************************************************
+ *  The rows of a dropdown without the hidden ones. `hidden` is a Set
+ *  of ids of entries, or null. A divider that the hidden rows leave at
+ *  an end, or next to another one, goes with them.
+ ************************************************************/
+export function shown_dropdown_items(items, hidden)
+{
+    if(!hidden || hidden.size === 0) {
+        return items;
+    }
+    let shown = [];
+    let divider = null;
+    for(let it of items) {
+        if(it && it.type === "divider") {
+            divider = it;
+            continue;
+        }
+        if(it && hidden.has(it.id)) {
+            continue;
+        }
+        if(divider && shown.length > 0) {
+            shown.push(divider);
+        }
+        divider = null;
+        shown.push(it);
+    }
+    return shown;
 }
 
 

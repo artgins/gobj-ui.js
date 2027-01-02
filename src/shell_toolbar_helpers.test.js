@@ -12,6 +12,7 @@ import {
     validate_toolbar_item,
     validate_action,
     validate_dropdown_action,
+    shown_dropdown_items,
 } from "./shell_toolbar_helpers.js";
 
 
@@ -299,4 +300,27 @@ test("validate link: accepted inside a dropdown too", () => {
         ],
     }, "help");
     expect(r).toEqual([]);
+});
+
+
+/*============================================================
+ *      shown_dropdown_items
+ *============================================================*/
+const ids_shown = (items, ...hidden) =>
+    shown_dropdown_items(items, new Set(hidden)).map((it) => it.id || "-");
+const MENU = [{id: "a"}, {type: "divider"}, {id: "b"}, {id: "c"}, {type: "divider"}, {id: "d"}];
+
+test("shown: nothing hidden, the same list", () => {
+    expect(shown_dropdown_items(MENU, new Set())).toBe(MENU);
+    expect(shown_dropdown_items(MENU, undefined)).toBe(MENU);
+});
+
+test("shown: a hidden entry is out, the dividers that still divide stay", () => {
+    expect(ids_shown(MENU, "b")).toEqual(["a", "-", "c", "-", "d"]);
+});
+
+test("shown: a divider with nothing to divide goes too", () => {
+    expect(ids_shown(MENU, "b", "c")).toEqual(["a", "-", "d"]);
+    expect(ids_shown(MENU, "a")).toEqual(["b", "c", "-", "d"]);
+    expect(ids_shown(MENU, "d")).toEqual(["a", "-", "b", "c"]);
 });

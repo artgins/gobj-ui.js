@@ -3712,11 +3712,62 @@ function close_session(gobj)
 It clears the window, open or closed. It clears the console only when a trace wrote data there,
 so the lines that say why a session ended stay in the other cases.
 
+### The developer window as a choice of the reader — `stop_dev`
+
+An app for people who do not develop hides its entry "Developer" until the reader asks for it
+in the Preferences page (7.48.0+). The entry is in `app_config.json` as always, and the app hides it:
+
+```js
+import {setup_dev, apply_dev_traces, dev_window_was_open, close_dev_window,
+        stop_dev} from "@yuneta/gobj-ui/src/yui_dev.js";
+import {yui_shell_set_dropdown_entry_shown} from "@yuneta/gobj-ui/src/c_yui_shell.js";
+
+/*  At start up, and in the action of the checkbox  */
+function use_developer_tools(gobj)
+{
+    const on = developer_tools_are_on();        // what the app keeps, false by default
+    if(on) {
+        apply_dev_traces();
+    } else {
+        stop_dev();
+    }
+    if(gobj.priv.shell) {
+        yui_shell_set_dropdown_entry_shown(gobj.priv.shell, "user", "developer", on);
+    }
+}
+```
+
+Three functions do the work:
+
+- `yui_shell_set_dropdown_entry_shown(shell, item_id, entry_id, shown)` shows or hides an entry
+  of a dropdown of the toolbar. `item_id` is the toolbar item that opens the dropdown. The menu
+  has the change the next time it opens, and a hidden entry is not in the site map. A divider
+  that divides nothing is hidden too. The function does not write in the config. If the config does not
+  have the entry, it logs an error and returns -1.
+- `stop_dev()` closes the window and turns off every trace that the window can turn on. It gives
+  the console back to the log, and it clears the log of the window. Call it at start up when the choice
+  is "off". The yuno keeps its traces in `localStorage`, so without this call a trace of a
+  visit before stays on, with no window to turn it off.
+- `close_dev_window()` closes the window and returns `true` when it was open. A reload does not
+  open it again. Its traces continue. Use it for an entry that opens and closes the window:
+
+```js
+function ac_open_devtools(gobj, event, kw, src)
+{
+    if(!close_dev_window()) {
+        setup_dev(gobj, true);
+    }
+    return 0;
+}
+```
+
+The choice is not a permission. The traces show only what the browser of the reader already has.
+
 ### Frontend view — `setup_frontend_view`
 
 `setup_frontend_view(self)` opens the **gobj tree of the app's own yuno** in a
 floating `C_YUI_WINDOW` — the browser-side peer of the Developer window
-(`setup_dev` / `build_dev_panel` / `apply_dev_traces` / `dev_window_was_open`,
+(`setup_dev` / `close_dev_window` / `build_dev_panel` / `apply_dev_traces` / `dev_window_was_open`,
 `yui_dev.js`), and the JS answer to `view-gobj-tree` on a C yuno. Wire it to an
 account-menu entry. It returns `null` when the window is already open, so the
 host can use it to toggle. The tree is a **pure child of the window**, so every

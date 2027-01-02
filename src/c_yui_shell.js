@@ -71,6 +71,7 @@ import {escape_is_taken} from "./escape_taken.js";
 import {
     classify_toolbar_item,
     validate_toolbar_item,
+    shown_dropdown_items,
 } from "./shell_toolbar_helpers.js";
 
 import { resolve_route, normalize_route } from "./route_resolver.js";
@@ -317,6 +318,10 @@ let PRIVATE_DATA = {
      *  while nobody told it anything: EV_CONNECTION_STATE goes out on an
      *  EDGE, not on every call.  */
     connected:       null,
+    /*  The entries of the toolbar's dropdowns that the app hid: a Map,
+     *  id of the toolbar item -> Set of ids of entries
+     *  (yui_shell_set_dropdown_entry_shown).  */
+    hidden_entries:  null,
     /*  Currently open toolbar dropdown panel, if any.  Tracked here
      *  so a second click on any trigger (or programmatic close) can
      *  tear down the previous one through the same code path. */
@@ -349,6 +354,7 @@ function mt_create(gobj)
     }
 
     __live_shells__.push(gobj);
+    gobj.priv.hidden_entries = new Map();
 
     build_ui(gobj);
 
@@ -2714,9 +2720,12 @@ function open_toolbar_dropdown(gobj, item, action, $trigger)
         "data-toolbar-dropdown-for": (item && item.id) || ""
     }]);
 
-    let raw_items = is_array(action.items) ? action.items : [];
-    for(let i = 0; i < raw_items.length; i++) {
-        let sub = raw_items[i];
+    let rows = shown_dropdown_items(
+        is_array(action.items) ? action.items : [],
+        priv.hidden_entries.get(item && item.id)
+    );
+    for(let i = 0; i < rows.length; i++) {
+        let sub = rows[i];
         let $row = build_dropdown_row(gobj, /* i18n: data */ sub, i);    // the app's shell declaration
         if(!$row) {
             continue;
@@ -5149,13 +5158,14 @@ function yui_shell_navigate(shell_gobj, route, opts)
  *  (incl. the account dropdown), every declared menu (incl. live
  *  dynamic tabs), each view's contributed sub-routes, the routes
  *  declared only in the route table (`other`), and the "you are
- *  here" marker.  Returns {brand, toolbar, nav, other}.
+ *  here" marker.  Returns {brand, toolbar, nav, other}.  An entry that
+ *  the app hid is not in it.
  ************************************************************/
 function yui_shell_nav_map(shell_gobj)
 {
     let priv = shell_gobj.priv;
     return build_nav_map({
-        config:         gobj_read_attr(shell_gobj, "config") || {},
+        config:         config_with_shown_entries(shell_gobj),
         item_index:     (priv && priv.item_index) || {},
         sub_routes:     (priv && priv.sub_routes) || {},
         event_handlers: (priv && priv.event_handlers) || {},
@@ -5696,6 +5706,73 @@ function yui_shell_set_nav_item_badge(shell_gobj, item_id, value, tone)
 }
 
 /************************************************************
+ *  The dropdowns of a toolbar item: the one of its click and the one
+ *  of its right click.
+ ************************************************************/
+function dropdowns_of(item)
+{
+    return [item.action, item.context_action].filter(
+        (action) => action && action.type === "dropdown" && is_array(action.items));
+}
+
+/************************************************************
+ *  The config of the shell with the dropdowns as they open now.
+ ************************************************************/
+function config_with_shown_entries(shell_gobj)
+{
+    const config = gobj_read_attr(shell_gobj, "config") || {};
+    const hidden_entries = shell_gobj.priv.hidden_entries;
+    if(hidden_entries.size === 0) {
+        return config;
+    }
+    const items = config.toolbar.items.map((item) => {
+        const hidden = hidden_entries.get(item.id);
+        const {action} = item;
+        if(!hidden || !action || !is_array(action.items)) {
+            return item;
+        }
+        return {...item, action: {...action, items: shown_dropdown_items(action.items, hidden)}};
+    });
+    return {...config, toolbar: {...config.toolbar, items: items}};
+}
+
+/************************************************************
+ *  Show or hide an entry of a dropdown of the toolbar, for an entry
+ *  that depends on a choice of the reader:
+ *
+ *      yui_shell_set_dropdown_entry_shown(shell, "user", "developer", false);
+ *
+ *  `item_id` is the toolbar item that opens the dropdown, `entry_id`
+ *  the entry. Every entry of the config is shown until this is called.
+ *  A hidden one is not in the site map either. A dropdown that is open
+ *  stays as it is until it opens again.
+ *
+ *  Returns 0, or -1 (logged) when the config has no such entry.
+ ************************************************************/
+function yui_shell_set_dropdown_entry_shown(shell_gobj, item_id, entry_id, shown)
+{
+    const config = gobj_read_attr(shell_gobj, "config") || {};
+    const items = (config.toolbar && is_array(config.toolbar.items)) ? config.toolbar.items : [];
+    const is_declared = items.some((item) => item && item.id === item_id &&
+        dropdowns_of(item).some((action) => action.items.some((it) => it && it.id === entry_id)));
+    if(!is_declared) {
+        log_error(`C_YUI_SHELL: yui_shell_set_dropdown_entry_shown(): ` +
+            `no entry '${entry_id}' in a dropdown of the toolbar item '${item_id}'`);
+        return -1;
+    }
+
+    const hidden_entries = shell_gobj.priv.hidden_entries;
+    const hidden = hidden_entries.get(item_id) || new Set();
+    if(shown) {
+        hidden.delete(entry_id);
+    } else {
+        hidden.add(entry_id);
+    }
+    hidden_entries.set(item_id, hidden);
+    return 0;
+}
+
+/************************************************************
  *  Programmatic close of any open toolbar dropdown.  Useful for
  *  external triggers (e.g. EV_LOGOUT firing from elsewhere) that
  *  want to dismiss whatever menu is on screen.
@@ -5756,6 +5833,7 @@ export {
     yui_shell_set_toolbar_item_icon,
     yui_shell_set_toolbar_item_badge,
     yui_shell_set_nav_item_badge,
+    yui_shell_set_dropdown_entry_shown,
     yui_shell_close_dropdown,
     yui_shell_set_submenu
 };
